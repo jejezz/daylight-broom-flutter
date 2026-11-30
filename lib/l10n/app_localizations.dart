@@ -380,6 +380,78 @@ abstract class AppLocalizations {
   /// **'최근 기록'**
   String get historyTitle;
 
+  /// No description provided for @historyClear.
+  ///
+  /// In ko, this message translates to:
+  /// **'기록 지우기'**
+  String get historyClear;
+
+  /// No description provided for @historyClearTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'최근 기록을 지울까요?'**
+  String get historyClearTitle;
+
+  /// No description provided for @historyClearBody.
+  ///
+  /// In ko, this message translates to:
+  /// **'목록에서만 지웁니다. 정리한 파일은 그대로이고, 지운 기록은 되돌리기를 할 수 없습니다.'**
+  String get historyClearBody;
+
+  /// No description provided for @activityHistoryTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'최근 정리'**
+  String get activityHistoryTitle;
+
+  /// No description provided for @activityHistoryClearBody.
+  ///
+  /// In ko, this message translates to:
+  /// **'목록에서만 지웁니다. 휴지통으로 보낸 앱은 휴지통에 그대로 있습니다.'**
+  String get activityHistoryClearBody;
+
+  /// No description provided for @dupHistoryTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'최근 정리한 중복 파일'**
+  String get dupHistoryTitle;
+
+  /// No description provided for @dupHistoryClearBody.
+  ///
+  /// In ko, this message translates to:
+  /// **'목록에서만 지웁니다. 휴지통으로 보낸 파일은 휴지통에 그대로 있습니다.'**
+  String get dupHistoryClearBody;
+
+  /// No description provided for @dupDropTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'폴더를 여기에 끌어다 놓으세요'**
+  String get dupDropTitle;
+
+  /// No description provided for @dupDropHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'놓는 즉시 중복 파일 찾기를 시작합니다.'**
+  String get dupDropHint;
+
+  /// No description provided for @dupDropRelease.
+  ///
+  /// In ko, this message translates to:
+  /// **'놓으면 찾기를 시작합니다'**
+  String get dupDropRelease;
+
+  /// No description provided for @dupDropNotFolder.
+  ///
+  /// In ko, this message translates to:
+  /// **'폴더만 놓을 수 있습니다.'**
+  String get dupDropNotFolder;
+
+  /// No description provided for @dupDropBusy.
+  ///
+  /// In ko, this message translates to:
+  /// **'지금 하고 있는 일이 끝난 뒤에 놓아 주세요.'**
+  String get dupDropBusy;
+
   /// No description provided for @historyEmpty.
   ///
   /// In ko, this message translates to:

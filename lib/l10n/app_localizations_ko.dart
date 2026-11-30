@@ -168,6 +168,44 @@ class AppLocalizationsKo extends AppLocalizations {
   String get historyTitle => '최근 기록';
 
   @override
+  String get historyClear => '기록 지우기';
+
+  @override
+  String get historyClearTitle => '최근 기록을 지울까요?';
+
+  @override
+  String get historyClearBody =>
+      '목록에서만 지웁니다. 정리한 파일은 그대로이고, 지운 기록은 되돌리기를 할 수 없습니다.';
+
+  @override
+  String get activityHistoryTitle => '최근 정리';
+
+  @override
+  String get activityHistoryClearBody =>
+      '목록에서만 지웁니다. 휴지통으로 보낸 앱은 휴지통에 그대로 있습니다.';
+
+  @override
+  String get dupHistoryTitle => '최근 정리한 중복 파일';
+
+  @override
+  String get dupHistoryClearBody => '목록에서만 지웁니다. 휴지통으로 보낸 파일은 휴지통에 그대로 있습니다.';
+
+  @override
+  String get dupDropTitle => '폴더를 여기에 끌어다 놓으세요';
+
+  @override
+  String get dupDropHint => '놓는 즉시 중복 파일 찾기를 시작합니다.';
+
+  @override
+  String get dupDropRelease => '놓으면 찾기를 시작합니다';
+
+  @override
+  String get dupDropNotFolder => '폴더만 놓을 수 있습니다.';
+
+  @override
+  String get dupDropBusy => '지금 하고 있는 일이 끝난 뒤에 놓아 주세요.';
+
+  @override
   String get historyEmpty => '아직 정리한 파일이 없습니다.';
 
   @override

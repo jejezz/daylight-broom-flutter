@@ -197,5 +197,34 @@ void main() {
       expect(service.history.single.undone, isTrue);
       expect((await engine.plan(requireStable: false)).actions, isEmpty);
     });
+
+    test('기록을 지우면 목록은 비지만, 되돌린 파일은 재시작 뒤에도 다시 옮기지 않는다', () async {
+      final support = Directory('${root.path}/DaylightBroom');
+      final ruleStore = RuleStore(support);
+      final historyStore = HistoryStore(support);
+      await ruleStore.save([rule(MoveAction(out.path))]);
+      put('a.txt', 'hello').setLastModifiedSync(DateTime.now().subtract(const Duration(minutes: 1)));
+      put('b.txt', 'bye').setLastModifiedSync(DateTime.now().subtract(const Duration(minutes: 1)));
+
+      var service = TidyService(engine: engine, ruleStore: ruleStore, historyStore: historyStore);
+      await service.init();
+      await engine.stop();
+      await service.run(await service.preview());
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(service.history, hasLength(2));
+      await service.undo(service.history.firstWhere((h) => h.fileName == 'a.txt'));
+
+      await service.clearHistory(HistoryKind.tidy);
+      expect(service.history, isEmpty);
+      expect(File('${out.path}/b.txt').existsSync(), isTrue); // 파일은 그대로
+      await engine.dispose();
+
+      engine = TidyEngine(ops: _Ops(Directory('${root.path}/trash3')..createSync()), settle: Duration.zero);
+      service = TidyService(engine: engine, ruleStore: ruleStore, historyStore: historyStore);
+      await service.init();
+      await engine.stop();
+      expect(service.history, isEmpty);
+      expect((await engine.plan(requireStable: false)).actions, isEmpty);
+    });
   });
 }

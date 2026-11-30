@@ -94,6 +94,32 @@ void main() {
     await service.engine.dispose();
   });
 
+  test('기록은 자동 정리·개요·중복 파일 화면용으로 나뉘고, 지우기도 화면마다 따로 한다', () async {
+    final support = Directory('${root.path}/DaylightBroom');
+    final service = TidyService(engine: TidyEngine(), ruleStore: RuleStore(support), historyStore: HistoryStore(support));
+    await service.init();
+    await service.engine.stop();
+    HistoryEntry entry(String id, HistoryKind kind) => HistoryEntry(
+        id: id, time: DateTime(2026, 10, 25, 11), ruleId: 'r', ruleName: 'r', kind: kind,
+        fileName: id, sourcePath: '/d/$id', resultPath: '/p/$id');
+    await service.recordActivity(entry('m1', HistoryKind.move));
+    await service.recordActivity(junk());
+    await service.recordActivity(entry('u1', HistoryKind.uninstall));
+    await service.recordActivity(entry('d1', HistoryKind.duplicates));
+    expect(service.tidyHistory.map((e) => e.id), ['m1']);
+    expect(service.cleanupHistory.map((e) => e.id), ['u1', 'j1']);
+    expect(service.duplicateHistory.map((e) => e.id), ['d1']);
+
+    await service.clearHistory(HistoryKind.duplicate);
+    expect((service.tidyHistory.length, service.cleanupHistory.length, service.duplicateHistory.length), (1, 2, 0));
+    await service.clearHistory(HistoryKind.cleanup);
+    expect((service.tidyHistory.length, service.cleanupHistory.length), (1, 0));
+    await service.clearHistory(HistoryKind.tidy);
+    expect(service.history, isEmpty);
+    expect(await HistoryStore(support).load(), isEmpty);
+    await service.engine.dispose();
+  });
+
   test('정크 정리는 한 번에 한 줄, 지운 것이 없으면 남기지 않는다', () async {
     file('c/a/f', 1000);
     file('c/b/f', 2000);

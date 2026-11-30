@@ -24,8 +24,23 @@ class TidyService extends ChangeNotifier {
 
   List<Rule> get rules => _rules;
 
-  /// 최신 항목이 앞.
-  List<HistoryEntry> get history => _history;
+  /// 화면에 보일 기록 전부. 최신 항목이 앞. 지운 기록([HistoryEntry.hidden])은 빠진다.
+  List<HistoryEntry> get history => _visible;
+  List<HistoryEntry> _visible = const [];
+
+  /// 규칙 정리 기록 (자동 정리 화면).
+  List<HistoryEntry> get tidyHistory => historyOf(HistoryKind.tidy);
+
+  /// 정크 정리·앱 제거 기록 (개요 화면).
+  List<HistoryEntry> get cleanupHistory => historyOf(HistoryKind.cleanup);
+
+  /// 중복 파일 정리 기록 (중복 파일 화면).
+  List<HistoryEntry> get duplicateHistory => historyOf(HistoryKind.duplicate);
+
+  /// [kinds]에 드는 기록만. 화면마다 자기 기록만 보여 준다.
+  List<HistoryEntry> historyOf(Set<HistoryKind> kinds) =>
+      _byKinds[kinds] ??= List.unmodifiable(_visible.where((h) => kinds.contains(h.kind)));
+  final Map<Set<HistoryKind>, List<HistoryEntry>> _byKinds = Map.identity();
 
   /// 폴더를 읽지 못하는 등의 마지막 감시 오류. 확인하면 [dismissWatchError]로 지운다.
   Object? get watchError => _watchError;
@@ -103,6 +118,17 @@ class TidyService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// [kinds]에 드는 기록을 지운다 (예: [HistoryKind.tidy]). 파일은 건드리지 않는다.
+  /// 되돌려 놓은 항목만은 숨긴 채 남겨서, 재시작 뒤에도 규칙이 그 파일을 다시 옮기지 않게 한다 ([init]).
+  Future<void> clearHistory(Set<HistoryKind> kinds) async {
+    _history = [
+      for (final h in _history)
+        if (!kinds.contains(h.kind)) h else if (h.undone) h.asHidden(),
+    ];
+    await historyStore.save(_history);
+    notifyListeners();
+  }
+
   void dismissWatchError() {
     _watchError = null;
     notifyListeners();
@@ -136,6 +162,13 @@ class TidyService extends ChangeNotifier {
     _history = [...entries.reversed, ..._history].take(HistoryStore.maxEntries).toList();
     await historyStore.save(_history);
     notifyListeners();
+  }
+
+  @override
+  void notifyListeners() {
+    _visible = List.unmodifiable(_history.where((h) => !h.hidden));
+    _byKinds.clear();
+    super.notifyListeners();
   }
 
   @override
