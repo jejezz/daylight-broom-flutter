@@ -7,7 +7,10 @@ import 'package:daylight_broom/duplicates/duplicate_scanner.dart';
 import 'package:daylight_broom/engine/batch_trash.dart';
 import 'package:daylight_broom/engine/file_ops.dart';
 import 'package:daylight_broom/engine/history.dart';
+import 'package:daylight_broom/engine/tidy_engine.dart';
+import 'package:daylight_broom/engine/tidy_service.dart';
 import 'package:daylight_broom/l10n/app_localizations.dart';
+import 'package:daylight_broom/rules/rule_store.dart';
 import 'package:daylight_broom/theme/app_theme.dart';
 import 'package:daylight_broom/ui/broom/buttons.dart';
 import 'package:daylight_broom/ui/duplicates_page.dart';
@@ -35,6 +38,17 @@ class _Disk extends DiskInfo {
 
   @override
   Future<void> reveal(String path) async => revealed.add(path);
+}
+
+/// 파일을 쓰지 않는 기록 저장소 (위젯 시험의 가짜 시간 안에서 파일 입출력이 멈추지 않게).
+class _MemoryHistory extends HistoryStore {
+  _MemoryHistory() : super(Directory.systemTemp);
+
+  @override
+  Future<List<HistoryEntry>> load() async => [];
+
+  @override
+  Future<void> save(List<HistoryEntry> entries) async {}
 }
 
 /// 손으로 조종하는 찾기: 진행·묶음을 원하는 때에 보내고, 정지를 기록한다.
@@ -288,6 +302,85 @@ void main() {
     await tester.tap(find.byTooltip('휴지통으로 보내기').last);
     await tester.pump();
     expect(ops.trashed, ['/r/sub/a.jpg']);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('끌어다 놓은 것 중 첫 폴더를 고르고, 파일뿐이면 null', () {
+    final dir = Directory.systemTemp.createTempSync('daylight_broom_drop_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/a.txt')..writeAsStringSync('x');
+    final sub = Directory('${dir.path}/sub')..createSync();
+    expect(firstDroppedFolder([file.path, sub.path]), sub.path);
+    expect(firstDroppedFolder([file.path]), isNull);
+    expect(firstDroppedFolder(const []), isNull);
+  });
+
+  testWidgets('놓기 영역이 기록 위에 있고, 폴더를 놓으면 바로 찾고, 기록은 따로 지운다', (tester) async {
+    tester.view.physicalSize = const Size(1000, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final dir = Directory.systemTemp.createTempSync('daylight_broom_drop_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/a.txt')..writeAsStringSync('x');
+
+    final service = TidyService(engine: TidyEngine(), ruleStore: RuleStore(dir), historyStore: _MemoryHistory());
+    await service.recordActivity(HistoryEntry(
+        id: 'd1', time: DateTime(2026, 11, 30, 10, 53), ruleId: 'duplicates', ruleName: '/r', kind: HistoryKind.duplicates,
+        fileName: '/r', sourcePath: '/r', bytes: 1000, count: 1));
+    await service.recordActivity(HistoryEntry(
+        id: 'j1', time: DateTime(2026, 11, 30, 10, 56), ruleId: 'junk', ruleName: 'junk', kind: HistoryKind.junk,
+        fileName: 'junk', sourcePath: 'junk', bytes: 1000, count: 88));
+
+    final roots = <String>[];
+    final fake = _FakeScan();
+    final c = DuplicateController(
+      starter: (root, onProgress, onGroup) {
+        roots.add(root);
+        return fake.start(root, onProgress, onGroup);
+      },
+      ops: _Ops(),
+    );
+    final key = GlobalKey<DuplicatesPageState>();
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.dark(),
+      locale: const Locale('ko'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: DuplicatesPage(key: key, controller: c, disk: _Disk(), service: service)),
+    ));
+
+    final zone = find.text('폴더를 여기에 끌어다 놓으세요');
+    final history = find.text('최근 정리한 중복 파일');
+    expect(zone, findsOneWidget);
+    expect(history, findsOneWidget);
+    expect(tester.getTopLeft(zone).dy, lessThan(tester.getTopLeft(history).dy));
+    expect(find.text('중복 파일 1개 정리'), findsOneWidget);
+    expect(find.textContaining('정크'), findsNothing); // 정크 기록은 개요에만
+
+    // 파일만 놓으면 찾지 않고 알린다.
+    key.currentState!.handleDrop([file.path]);
+    await tester.pump();
+    expect(roots, isEmpty);
+    expect(find.text('폴더만 놓을 수 있습니다.'), findsOneWidget);
+
+    // 폴더를 놓으면 바로 찾는다.
+    key.currentState!.handleDrop([file.path, dir.path]);
+    await tester.pump();
+    expect(roots, [dir.path]);
+    expect(c.scanning, isTrue);
+    fake.done.complete(DuplicateScanResult(root: dir.path, groups: const [], scannedFiles: 1, unreadable: 0));
+    await tester.pump();
+    await tester.pump();
+
+    // 기록 지우기는 중복 파일 기록만 지운다.
+    await tester.tap(find.text('기록 지우기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '기록 지우기'));
+    await tester.pumpAndSettle();
+    expect(service.duplicateHistory, isEmpty);
+    expect(service.cleanupHistory.single.id, 'j1');
+    expect(find.text('최근 정리한 중복 파일'), findsNothing);
+    expect(zone, findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

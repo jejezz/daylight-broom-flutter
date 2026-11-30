@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -9,42 +10,93 @@ import '../cleaner/disk_info.dart';
 import '../cleaner/format.dart';
 import '../duplicates/duplicate_controller.dart';
 import '../duplicates/duplicate_scanner.dart';
+import '../engine/history.dart';
 import '../engine/paths.dart';
+import '../engine/tidy_service.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
 import '../theme/broom_style.dart';
 import 'broom/buttons.dart';
 import 'broom/glass.dart';
+import 'history_list.dart';
 
-/// 중복 파일: 폴더 고르기 → 내용으로 비교 → 똑같은 파일 묶음 보기 → (고른 것을) 휴지통으로.
-class DuplicatesPage extends StatelessWidget {
-  const DuplicatesPage({super.key, required this.controller, required this.disk, this.pickFolder});
+/// 끌어다 놓은 경로 중 첫 폴더. 폴더가 없으면 null (파일만 놓은 경우).
+String? firstDroppedFolder(Iterable<String> paths) {
+  for (final path in paths) {
+    if (FileSystemEntity.isDirectorySync(path)) return path;
+  }
+  return null;
+}
+
+/// 중복 파일: 폴더 고르기(또는 끌어다 놓기) → 내용으로 비교 → 똑같은 파일 묶음 보기 → (고른 것을) 휴지통으로.
+/// 결과가 없을 때는 큰 놓기 영역과 그 아래 중복 파일 정리 기록을 보여 준다. 놓기는 페이지 어디에 해도 된다.
+class DuplicatesPage extends StatefulWidget {
+  const DuplicatesPage({super.key, required this.controller, required this.disk, this.service, this.pickFolder});
 
   final DuplicateController controller;
   final DiskInfo disk;
 
+  /// 중복 파일 정리 기록을 읽고 지우는 곳. null 이면 기록을 보이지 않는다.
+  final TidyService? service;
+
   /// 폴더 고르기 창. 테스트에서 바꿔 끼운다.
   final Future<String?> Function(String? initial)? pickFolder;
 
+  @override
+  State<DuplicatesPage> createState() => DuplicatesPageState();
+}
+
+class DuplicatesPageState extends State<DuplicatesPage> {
+  bool _dragging = false;
+
+  DuplicateController get controller => widget.controller;
+  DiskInfo get disk => widget.disk;
+
   Future<void> _pick() async {
     final initial = controller.folder == null ? null : expandPath(controller.folder!);
-    final path = await (pickFolder ?? ((i) => getDirectoryPath(initialDirectory: i)))(initial);
+    final path = await (widget.pickFolder ?? ((i) => getDirectoryPath(initialDirectory: i)))(initial);
     if (path != null) await controller.scan(path);
   }
 
+  /// 놓은 것 중 첫 폴더로 바로 찾기를 시작한다. 테스트도 이 경로로 들어온다.
+  void handleDrop(List<String> paths) {
+    setState(() => _dragging = false);
+    final l10n = AppLocalizations.of(context);
+    if (controller.scanning || controller.trashing) {
+      _toast(l10n.dupDropBusy);
+      return;
+    }
+    final folder = firstDroppedFolder(paths);
+    if (folder == null) {
+      _toast(l10n.dupDropNotFolder);
+      return;
+    }
+    controller.scan(folder);
+  }
+
+  void _toast(String message) => ScaffoldMessenger.maybeOf(context)
+    ?..clearSnackBars()
+    ..showSnackBar(SnackBar(content: Text(message), duration: const Duration(seconds: 3)));
+
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) => Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _Header(controller: controller, onPick: _pick),
-          const SizedBox(height: AppSpacing.lg),
-          ..._notices(context),
-          Expanded(child: _body(context)),
-          if (controller.groups.isNotEmpty) ...[const SizedBox(height: AppSpacing.lg), _Footer(controller: controller)],
-        ]),
+    final service = widget.service;
+    return DropTarget(
+      onDragEntered: (_) => setState(() => _dragging = true),
+      onDragExited: (_) => setState(() => _dragging = false),
+      onDragDone: (d) => handleDrop([for (final f in d.files) f.path]),
+      child: ListenableBuilder(
+        listenable: Listenable.merge([controller, ?service]),
+        builder: (context, _) => Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _Header(controller: controller, onPick: _pick),
+            const SizedBox(height: AppSpacing.lg),
+            ..._notices(context),
+            Expanded(child: _body(context)),
+            if (controller.groups.isNotEmpty) ...[const SizedBox(height: AppSpacing.lg), _Footer(controller: controller)],
+          ]),
+        ),
       ),
     );
   }
@@ -84,21 +136,21 @@ class DuplicatesPage extends StatelessWidget {
         DuplicateStatus.cancelled => l10n.dupCancelled,
         _ => l10n.dupIntro,
       };
-      return Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(c.status == DuplicateStatus.done ? Icons.check_circle_outline_rounded : Icons.copy_all_rounded,
-                size: 44, color: theme.colorScheme.onSurfaceVariant),
-            const SizedBox(height: AppSpacing.lg),
-            Text(text, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
-            if (c.status == DuplicateStatus.idle) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Text(l10n.dupSkipNote, textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
-            ],
-          ]),
-        ),
+      final zone = _DropZone(
+        active: _dragging,
+        status: text,
+        done: c.status == DuplicateStatus.done,
+        note: c.status == DuplicateStatus.idle ? l10n.dupSkipNote : null,
+        onTap: _pick,
       );
+      final service = widget.service;
+      if (service == null || service.duplicateHistory.isEmpty) return zone;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // 기록이 많아도 놓기 영역은 넉넉한 크기를 지킨다.
+        SizedBox(height: _DropZone.height, child: zone),
+        const SizedBox(height: AppSpacing.lg),
+        Expanded(child: _DuplicateHistory(service: service)),
+      ]);
     }
     final groups = c.groups;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -130,6 +182,116 @@ class DuplicatesPage extends StatelessWidget {
         ),
       ),
     ]);
+  }
+}
+
+/// 폴더를 끌어다 놓는 큰 영역. 누르면 폴더 고르기 창이 뜬다. 끌고 들어오면 테두리와 빛이 강해진다.
+class _DropZone extends StatelessWidget {
+  const _DropZone({required this.active, required this.status, required this.done, required this.onTap, this.note});
+
+  /// 기록과 함께 보일 때의 높이. 놓기 편하도록 이보다 작게 줄이지 않는다.
+  static const height = 220.0;
+
+  final bool active;
+  final String status;
+  final bool done;
+  final String? note;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final b = context.broom;
+    const accent = BroomAccent.violet;
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Semantics(
+      button: true,
+      label: l10n.dupDropTitle,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            constraints: const BoxConstraints(minHeight: height),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: active ? accent : b.borderStrong, width: active ? 2 : 1.5),
+              gradient: LinearGradient(
+                colors: active
+                    ? [accent.withValues(alpha: 0.16), accent.withValues(alpha: 0.08)]
+                    : [b.glassTop, b.glassBottom],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+              ),
+              boxShadow: active ? b.glow(accent, blur: 40, alpha: 0.35) : null,
+            ),
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(active ? Icons.file_download_rounded : Icons.drive_folder_upload_rounded,
+                        size: 44, color: active ? accent : muted),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(active ? l10n.dupDropRelease : l10n.dupDropTitle,
+                        textAlign: TextAlign.center, style: theme.textTheme.titleSmall),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(l10n.dupDropHint, textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
+                    if (!active) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (done) ...[
+                          Icon(Icons.check_circle_outline_rounded, size: 16, color: muted),
+                          const SizedBox(width: AppSpacing.xs),
+                        ],
+                        Flexible(child: Text(status, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium)),
+                      ]),
+                      if (note != null) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(note!, textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
+                      ],
+                    ],
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 중복 파일 정리 기록과 "기록 지우기".
+class _DuplicateHistory extends StatelessWidget {
+  const _DuplicateHistory({required this.service});
+
+  final TidyService service;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return GlassCard(
+      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.sm),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(
+          height: 32,
+          child: Row(children: [
+            Expanded(child: Text(l10n.dupHistoryTitle, style: Theme.of(context).textTheme.titleSmall)),
+            ClearHistoryButton(onPressed: () async {
+              if (await confirmClearHistory(context, l10n.dupHistoryClearBody)) {
+                await service.clearHistory(HistoryKind.duplicate);
+              }
+            }),
+          ]),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Expanded(child: HistoryList(entries: service.duplicateHistory, onUndo: (_) {})),
+      ]),
+    );
   }
 }
 

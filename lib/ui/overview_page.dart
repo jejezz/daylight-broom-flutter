@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../cleaner/disk_info.dart';
 import '../cleaner/format.dart';
 import '../cleaner/junk_controller.dart';
+import '../engine/history.dart';
 import '../engine/tidy_service.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
@@ -11,8 +12,10 @@ import 'broom/buttons.dart';
 import 'broom/disk_ring.dart';
 import 'broom/glass.dart';
 import 'fda_guide.dart';
+import 'history_list.dart';
 
-/// 개요: 디스크 사용량 링, 지금 선택한 정크를 정리하면 확보되는 용량 미리보기, 바로가기.
+/// 개요: 디스크 사용량 링, 지금 선택한 정크를 정리하면 확보되는 용량 미리보기, 바로가기,
+/// 정크 정리·앱 제거 기록 (규칙 정리 기록은 자동 정리, 중복 파일 기록은 중복 파일 화면에 있다).
 class OverviewPage extends StatelessWidget {
   const OverviewPage({
     super.key,
@@ -141,6 +144,10 @@ class OverviewPage extends StatelessWidget {
                 onTap: onGoToStorage,
               ),
             ],
+            if (service.cleanupHistory.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.lg),
+              _ActivityCard(service: service),
+            ],
             if (disk.fullDiskAccess == false) ...[
               const SizedBox(height: AppSpacing.lg),
               _FdaBanner(
@@ -151,6 +158,43 @@ class OverviewPage extends StatelessWidget {
           ]),
         );
       },
+    );
+  }
+}
+
+/// 정크 정리·앱 제거 기록. 페이지가 스크롤되므로 높이를 정해 두고 안에서 스크롤한다.
+class _ActivityCard extends StatelessWidget {
+  const _ActivityCard({required this.service});
+
+  final TidyService service;
+
+  static const _rowHeight = 56.0;
+  static const _maxRows = 5;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final rows = service.cleanupHistory.length.clamp(1, _maxRows);
+    return GlassCard(
+      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.sm),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(
+          height: 32,
+          child: Row(children: [
+            Expanded(child: Text(l10n.activityHistoryTitle, style: Theme.of(context).textTheme.titleSmall)),
+            ClearHistoryButton(onPressed: () async {
+              if (await confirmClearHistory(context, l10n.activityHistoryClearBody)) {
+                await service.clearHistory(HistoryKind.cleanup);
+              }
+            }),
+          ]),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        SizedBox(
+          height: rows * _rowHeight,
+          child: HistoryList(entries: service.cleanupHistory, onUndo: (_) {}),
+        ),
+      ]),
     );
   }
 }

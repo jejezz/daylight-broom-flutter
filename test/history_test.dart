@@ -214,7 +214,7 @@ void main() {
       expect(service.history, hasLength(2));
       await service.undo(service.history.firstWhere((h) => h.fileName == 'a.txt'));
 
-      await service.clearHistory();
+      await service.clearHistory(HistoryKind.tidy);
       expect(service.history, isEmpty);
       expect(File('${out.path}/b.txt').existsSync(), isTrue); // 파일은 그대로
       await engine.dispose();

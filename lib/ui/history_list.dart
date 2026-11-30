@@ -7,6 +7,37 @@ import '../engine/paths.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
 
+/// 기록을 지우기 전에 묻는다. [body]는 어느 기록을 지우는지에 맞춘 설명.
+Future<bool> confirmClearHistory(BuildContext context, String body) async {
+  final l10n = AppLocalizations.of(context);
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(l10n.historyClearTitle),
+      content: Text(body),
+      actions: [
+        TextButton(autofocus: true, onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.historyClear)),
+      ],
+    ),
+  );
+  return ok == true;
+}
+
+/// 기록 카드 제목 오른쪽의 "기록 지우기".
+class ClearHistoryButton extends StatelessWidget {
+  const ClearHistoryButton({super.key, required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+        onPressed: onPressed,
+        icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+        label: Text(AppLocalizations.of(context).historyClear),
+      );
+}
+
 class HistoryList extends StatelessWidget {
   const HistoryList({super.key, required this.entries, required this.onUndo});
 

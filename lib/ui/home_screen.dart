@@ -16,7 +16,7 @@ import 'rule_editor.dart';
 import '../rules/rule.dart';
 import 'rules_list.dart';
 
-/// 메인 화면: 규칙 요약 + "지금 정리" + 최근 기록. 규칙도 기록도 없으면 빈 상태 (ui-ux.md §6).
+/// 메인 화면: 규칙 요약 + "지금 정리" + 최근 기록(규칙 정리만; 정크·앱 제거 기록은 개요, 중복 파일 기록은 중복 파일 화면에). 규칙도 기록도 없으면 빈 상태 (ui-ux.md §6).
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.service});
 
@@ -73,19 +73,8 @@ class HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _clearHistory() async {
-    final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.historyClearTitle),
-        content: Text(l10n.historyClearBody),
-        actions: [
-          TextButton(autofocus: true, onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.historyClear)),
-        ],
-      ),
-    );
-    if (ok == true) await widget.service.clearHistory();
+    final ok = await confirmClearHistory(context, AppLocalizations.of(context).historyClearBody);
+    if (ok) await widget.service.clearHistory(HistoryKind.tidy);
   }
 
   void _toast(String message, {String? copyable}) {
@@ -107,7 +96,7 @@ class HomeScreenState extends State<HomeScreen> {
       listenable: widget.service,
       builder: (context, _) {
         final service = widget.service;
-        final empty = service.rules.isEmpty && service.history.isEmpty;
+        final empty = service.rules.isEmpty && service.tidyHistory.isEmpty;
         return empty ? _emptyState(context) : _content(context);
       },
     );
@@ -210,14 +199,8 @@ class HomeScreenState extends State<HomeScreen> {
                   flex: 6,
                   child: _section(
                     l10n.historyTitle,
-                    HistoryList(entries: service.history, onUndo: _undo),
-                    action: service.history.isEmpty
-                        ? null
-                        : TextButton.icon(
-                            onPressed: _clearHistory,
-                            icon: const Icon(Icons.delete_sweep_outlined, size: 18),
-                            label: Text(l10n.historyClear),
-                          ),
+                    HistoryList(entries: service.tidyHistory, onUndo: _undo),
+                    action: service.tidyHistory.isEmpty ? null : ClearHistoryButton(onPressed: _clearHistory),
                   ),
                 ),
               ],

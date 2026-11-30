@@ -5,7 +5,22 @@ import '../storage/json_file.dart';
 
 /// [move]·[trash]는 규칙 정리, [junk]는 정크 정리(영구 삭제), [uninstall]은 앱 제거(휴지통),
 /// [duplicates]는 중복 파일 정리(휴지통).
-enum HistoryKind { move, trash, junk, uninstall, duplicates }
+enum HistoryKind {
+  move,
+  trash,
+  junk,
+  uninstall,
+  duplicates;
+
+  /// 규칙 정리 기록 (자동 정리 화면).
+  static const tidy = {move, trash};
+
+  /// 정크 정리·앱 제거 기록 (개요 화면).
+  static const cleanup = {junk, uninstall};
+
+  /// 중복 파일 정리 기록 (중복 파일 화면).
+  static const duplicate = {duplicates};
+}
 
 /// 정리한 파일 하나의 기록. 되돌리기에 필요한 경로를 함께 남긴다.
 class HistoryEntry {

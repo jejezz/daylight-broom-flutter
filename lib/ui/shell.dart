@@ -125,7 +125,7 @@ class _BroomShellState extends State<BroomShell> {
       HomeScreen(key: widget.homeKey, service: widget.service),
       if (junk != null) JunkPage(controller: junk),
       if (apps != null) (_appsVisited ? AppsPage(controller: apps, disk: _disk.info) : const SizedBox.shrink()),
-      DuplicatesPage(controller: _duplicates, disk: _disk.info),
+      DuplicatesPage(controller: _duplicates, disk: _disk.info, service: widget.service),
       StoragePage(disk: _disk, usage: _usage, active: _index == items.length - 1),
     ];
     // 레일이 창 높이 전체를 쓰고, 앱 바는 오른쪽 내용 위에만 둔다.
