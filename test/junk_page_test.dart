@@ -9,6 +9,7 @@ import 'package:daylight_broom/theme/app_theme.dart';
 import 'package:daylight_broom/ui/junk_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
 class _WalkSizer implements FolderSizer {
   @override
@@ -17,6 +18,9 @@ class _WalkSizer implements FolderSizer {
     return SizeResult(bytes, restricted);
   }
 }
+
+/// 실제 디스크를 걷는 테스트는 돌리는 OS 의 코드 경로를 탄다 (경로 구분자가 디스크와 맞아야 한다).
+final _host = CleanerPlatform.current ?? CleanerPlatform.macos;
 
 void main() {
   late Directory home;
@@ -31,12 +35,12 @@ void main() {
     }
     controller = JunkController(
       scanner: JunkScanner(
-        platform: CleanerPlatform.macos,
+        platform: _host,
         env: {'HOME': home.path},
         sizer: _WalkSizer(),
         targetsOverride: [
-          ScanTarget(id: 'user_caches', group: TargetGroup.system, safety: Safety.safe, paths: {CleanerPlatform.macos: ['~/c']}),
-          ScanTarget(id: 'xcode_archives', group: TargetGroup.developer, safety: Safety.review, paths: {CleanerPlatform.macos: ['~/r']}),
+          ScanTarget(id: 'user_caches', group: TargetGroup.system, safety: Safety.safe, paths: {_host: ['~/c']}),
+          ScanTarget(id: 'xcode_archives', group: TargetGroup.developer, safety: Safety.review, paths: {_host: ['~/r']}),
         ],
       ),
     );
@@ -106,7 +110,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(host(ThemeMode.dark));
     await tester.runAsync(controller.scan);
-    controller.toggle('${home.path}/r/archive', true);
+    controller.toggle(p.join(home.path, 'r', 'archive'), true);
     await tester.pump();
     await tester.tap(find.text('Delete selected permanently'));
     await tester.pumpAndSettle();

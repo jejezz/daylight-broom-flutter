@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:daylight_broom/engine/batch_trash.dart';
 import 'package:daylight_broom/engine/file_ops.dart';
 import 'package:daylight_broom/engine/ignored_files.dart';
@@ -89,13 +90,13 @@ void main() {
     tearDown(() => dir.deleteSync(recursive: true));
 
     test('같은 이름이 있으면 번호를 붙인다 (겹 확장자 포함)', () async {
-      expect(await uniquePath(dir.path, 'a.pdf'), '${dir.path}/a.pdf');
+      expect(await uniquePath(dir.path, 'a.pdf'), p.join(dir.path, 'a.pdf'));
       File('${dir.path}/a.pdf').writeAsStringSync('x');
-      expect(await uniquePath(dir.path, 'a.pdf'), '${dir.path}/a (1).pdf');
+      expect(await uniquePath(dir.path, 'a.pdf'), p.join(dir.path, 'a (1).pdf'));
       File('${dir.path}/a (1).pdf').writeAsStringSync('x');
-      expect(await uniquePath(dir.path, 'a.pdf'), '${dir.path}/a (2).pdf');
+      expect(await uniquePath(dir.path, 'a.pdf'), p.join(dir.path, 'a (2).pdf'));
       File('${dir.path}/b.tar.gz').writeAsStringSync('x');
-      expect(await uniquePath(dir.path, 'b.tar.gz'), '${dir.path}/b (1).tar.gz');
+      expect(await uniquePath(dir.path, 'b.tar.gz'), p.join(dir.path, 'b (1).tar.gz'));
     });
   });
 
@@ -175,7 +176,7 @@ void main() {
       await e.setRules([moveRule('r', ['pdf'], out.path)]);
       final results = await e.apply((await e.plan(requireStable: false)).actions);
       expect(results.single.succeeded, isTrue);
-      expect(results.single.resultPath, '${out.path}/a (1).pdf');
+      expect(results.single.resultPath, p.join(out.path, 'a (1).pdf'));
       expect(File('${out.path}/a.pdf').readAsStringSync(), 'old');
       expect(File('${out.path}/a (1).pdf').readAsStringSync(), 'new');
       expect(File('${downloads.path}/a.pdf').existsSync(), isFalse);
@@ -292,8 +293,8 @@ void main() {
         await e.setRules([sub(include: false)]);
         expect((await e.plan(requireStable: false)).actions.map((a) => a.facts.name), ['top.pdf']);
         await e.setRules([sub()]);
-        final paths = (await e.plan(requireStable: false)).actions.map((a) => a.path.substring(downloads.path.length));
-        expect(paths.toSet(), {'/top.pdf', '/a/b/in.pdf'});
+        final paths = (await e.plan(requireStable: false)).actions.map((a) => p.relative(a.path, from: downloads.path));
+        expect(paths.toSet(), {'top.pdf', p.join('a', 'b', 'in.pdf')});
       });
 
       test('비게 된 폴더는 옵션이 켜졌을 때만 지우고, 감시 폴더와 비어 있지 않은 폴더는 남긴다', () async {

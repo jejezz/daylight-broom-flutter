@@ -8,6 +8,7 @@ import 'package:daylight_broom/uninstaller/apps_controller.dart';
 import 'package:daylight_broom/uninstaller/installed_app.dart';
 import 'package:flutter/foundation.dart' show VoidCallback;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
 class _WalkSizer implements FolderSizer {
   @override
@@ -24,7 +25,7 @@ class _FakeReader implements AppInfoReader {
   final Map<String, ({String? bundleId, String? name, String? version})?> table;
 
   @override
-  Future<({String? bundleId, String? name, String? version})?> read(String appPath) async => table[appPath.split('/').last];
+  Future<({String? bundleId, String? name, String? version})?> read(String appPath) async => table[p.basename(appPath)];
 }
 
 class _FakeTrash implements AppTrasher {
@@ -36,11 +37,11 @@ class _FakeTrash implements AppTrasher {
   @override
   Future<Map<String, String>> trash(List<String> paths) async {
     final failed = <String, String>{};
-    for (final p in paths) {
-      if (failing.contains(p)) {
-        failed[p] = 'permission denied';
+    for (final path in paths) {
+      if (failing.contains(path)) {
+        failed[path] = 'permission denied';
       } else {
-        trashed.add(p);
+        trashed.add(path);
       }
     }
     return failed;
@@ -53,7 +54,7 @@ void main() {
 
   setUp(() {
     home = Directory.systemTemp.createTempSync('daylight_broom_apps_');
-    apps = '${home.path}/Applications';
+    apps = p.join(home.path, 'Applications');
     Directory(apps).createSync();
   });
   tearDown(() => home.deleteSync(recursive: true));
@@ -106,7 +107,8 @@ void main() {
       file('Library/Application Support/Spotify/data', 900);
       file('Library/Caches/Other/x');
       final found = await scanner().findLeftovers(spotify());
-      final byPath = {for (final l in found) l.path.replaceFirst('${home.path}/', ''): l};
+      // 홈 기준 상대 경로를 OS 와 상관없이 `/` 로 적는다.
+      final byPath = {for (final l in found) p.posix.joinAll(p.split(p.relative(l.path, from: home.path))): l};
       expect(byPath.keys, containsAll(['Library/Caches/com.spotify.client', 'Library/Preferences/com.spotify.client.plist', 'Library/Application Support/Spotify']));
       expect(byPath.containsKey('Library/Caches/Other'), isFalse);
       expect(byPath['Library/Caches/com.spotify.client']!.match, LeftoverMatch.bundleId);
@@ -120,7 +122,7 @@ void main() {
       file('Library/Application Support/Notes/x');
       file('Library/Application Support/Notes Backup/x'); // 이름 뒤가 공백이면 같은 앱으로 본다
       final notes = InstalledApp(path: '$apps/Notes.app', bytes: 1, bundleId: 'com.example.notes', displayName: 'Notes');
-      final found = (await scanner().findLeftovers(notes)).map((l) => l.path.split('/').last).toSet();
+      final found = (await scanner().findLeftovers(notes)).map((l) => p.basename(l.path)).toSet();
       expect(found, {'Notes', 'Notes Backup'});
     });
 
@@ -128,9 +130,9 @@ void main() {
       file('Library/Application Support/Google/Chrome/p');
       file('Library/Application Support/Google/Drive/p');
       final chrome = InstalledApp(path: '$apps/Google Chrome.app', bytes: 1, bundleId: 'com.google.Chrome', displayName: 'Google Chrome');
-      final found = (await scanner().findLeftovers(chrome)).map((l) => l.path).toList();
-      expect(found.any((p) => p.endsWith('Google/Chrome')), isTrue);
-      expect(found.any((p) => p.endsWith('Google/Drive')), isFalse);
+      final found = (await scanner().findLeftovers(chrome)).map((l) => p.posix.joinAll(p.split(l.path))).toList();
+      expect(found.any((x) => x.endsWith('Google/Chrome')), isTrue);
+      expect(found.any((x) => x.endsWith('Google/Drive')), isFalse);
     });
 
     test('번들 id 가 없는 앱은 이름으로만 찾고 아무것도 없어도 실패하지 않는다', () async {
@@ -192,7 +194,7 @@ void main() {
       final c = await make();
       await c.select(c.apps.firstWhere((a) => a.name == 'Spotify'));
       expect(c.leftovers.length, 2);
-      expect(c.selectedLeftovers.map((p) => p.split('/').last), ['com.spotify.client']);
+      expect(c.selectedLeftovers.map(p.basename), ['com.spotify.client']);
       expect(c.uninstallBytes, 5000 + 700);
       expect(c.uninstallCount, 2);
     });
@@ -213,7 +215,7 @@ void main() {
     });
 
     test('일부가 실패하면 실패 수와 이유를 알리고 실패한 것은 남겨 다시 시도할 수 있다', () async {
-      final spotifyPath = '$apps/Spotify.app';
+      final spotifyPath = p.join(apps, 'Spotify.app');
       final c = await make(trash: _FakeTrash(failing: {spotifyPath}));
       await c.select(c.apps.firstWhere((a) => a.name == 'Spotify'));
       await c.uninstall();
@@ -232,7 +234,7 @@ void main() {
       c.setRemoveBundle(false);
       expect(c.uninstallBytes, 700);
       await c.uninstall();
-      expect(trash.trashed.any((p) => p.endsWith('.app')), isFalse);
+      expect(trash.trashed.any((x) => x.endsWith('.app')), isFalse);
       expect(c.selected?.name, 'Spotify');
     });
 

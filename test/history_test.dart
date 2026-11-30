@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:daylight_broom/engine/file_ops.dart';
 import 'package:daylight_broom/engine/history.dart';
 import 'package:daylight_broom/engine/tidy_engine.dart';
@@ -87,7 +88,7 @@ void main() {
       expect(File('${downloads.path}/a.txt').existsSync(), isFalse);
 
       final restored = await engine.undo(entry);
-      expect(restored, '${downloads.path}/a.txt');
+      expect(restored, p.join(downloads.path, 'a.txt'));
       expect(File(restored).readAsStringSync(), 'hello');
       expect(File('${out.path}/a.txt').existsSync(), isFalse);
       // 되돌린 파일은 계속 규칙에 맞지만 다시 계획에 오르지 않는다.
@@ -110,7 +111,7 @@ void main() {
         resultPath: done.single.resultPath,
       );
       final restored = await engine.undo(entry);
-      expect(restored, '${downloads.path}/a (1).txt');
+      expect(restored, p.join(downloads.path, 'a (1).txt'));
       expect(File('${downloads.path}/a.txt').readAsStringSync(), 'v2');
       expect(File(restored).readAsStringSync(), 'v1');
     });

@@ -7,6 +7,7 @@ import 'package:daylight_broom/cleaner/junk_controller.dart';
 import 'package:daylight_broom/cleaner/scan_target.dart';
 import 'package:daylight_broom/cleaner/scanner.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
 /// 실제 디스크를 걷되 `du`가 없는 환경(Windows)과 같은 코드 경로를 쓴다.
 class _WalkSizer implements FolderSizer {
@@ -16,6 +17,9 @@ class _WalkSizer implements FolderSizer {
     return SizeResult(bytes, restricted);
   }
 }
+
+/// 실제 디스크를 걷는 테스트는 돌리는 OS 의 코드 경로를 탄다 (경로 구분자가 디스크와 맞아야 한다).
+final _host = CleanerPlatform.current ?? CleanerPlatform.macos;
 
 void main() {
   late Directory home;
@@ -29,7 +33,8 @@ void main() {
     return f;
   }
 
-  Map<String, String> macEnv() => {'HOME': home.path};
+  Map<String, String> homeEnv() => {'HOME': home.path};
+  String at(String rel) => p.joinAll([home.path, ...rel.split('/')]);
 
   group('대상 목록', () {
     test('경로의 ~ 와 %VAR% 를 풀고 OS 구분자로 맞춘다', () {
@@ -66,10 +71,10 @@ void main() {
 
   group('스캐너', () {
     ScanTarget target(String id, List<String> paths, {bool children = true, Safety safety = Safety.safe}) =>
-        ScanTarget(id: id, group: TargetGroup.system, safety: safety, paths: {CleanerPlatform.macos: paths}, listChildren: children);
+        ScanTarget(id: id, group: TargetGroup.system, safety: safety, paths: {_host: paths}, listChildren: children);
 
     JunkScanner scanner(List<ScanTarget> targets) =>
-        JunkScanner(platform: CleanerPlatform.macos, env: macEnv(), sizer: _WalkSizer(), targetsOverride: targets);
+        JunkScanner(platform: _host, env: homeEnv(), sizer: _WalkSizer(), targetsOverride: targets);
 
     test('자식 폴더마다 한 행이고 큰 것부터, 빈 것과 숨김은 뺀다', () async {
       write('caches/big/a.bin', 5000);
@@ -86,7 +91,7 @@ void main() {
       write('pip/b.bin', 200);
       final result = (await scanner([target('pip', ['~/pip'], children: false)]).scan().toList()).last;
       expect(result.items.single.bytes, 500);
-      expect(result.items.single.path, '${home.path}/pip');
+      expect(result.items.single.path, at('pip'));
     });
 
     test('전용 대상이 가진 경로는 넓은 대상의 자식으로 또 나오지 않는다', () async {
@@ -98,8 +103,8 @@ void main() {
       ]).scan().toList())
           .last;
       final ids = {for (final i in result.items) i.path: i.target.id};
-      expect(ids['${home.path}/caches/pip'], 'pip');
-      expect(ids['${home.path}/caches/other'], 'all');
+      expect(ids[at('caches/pip')], 'pip');
+      expect(ids[at('caches/other')], 'all');
       expect(result.items.length, 2);
     });
 
@@ -112,7 +117,7 @@ void main() {
   });
 
   group('삭제기', () {
-    PermanentDeleter deleter() => PermanentDeleter(allowedRoots: ['${home.path}/caches'], env: macEnv());
+    PermanentDeleter deleter() => PermanentDeleter(allowedRoots: ['${home.path}/caches'], env: homeEnv());
 
     test('허용된 루트 안의 파일과 폴더를 영구 삭제한다', () async {
       write('caches/a/f.bin', 10);
@@ -159,25 +164,25 @@ void main() {
       write('c/cache2/f', 2000);
       write('r/archive/f', 4000);
       final scanner = JunkScanner(
-        platform: CleanerPlatform.macos,
-        env: macEnv(),
+        platform: _host,
+        env: homeEnv(),
         sizer: _WalkSizer(),
         targetsOverride: [
-          ScanTarget(id: 'c', group: TargetGroup.system, safety: Safety.safe, paths: {CleanerPlatform.macos: ['~/c']}),
-          ScanTarget(id: 'r', group: TargetGroup.developer, safety: Safety.review, paths: {CleanerPlatform.macos: ['~/r']}),
+          ScanTarget(id: 'c', group: TargetGroup.system, safety: Safety.safe, paths: {_host: ['~/c']}),
+          ScanTarget(id: 'r', group: TargetGroup.developer, safety: Safety.review, paths: {_host: ['~/r']}),
         ],
       );
       final c = JunkController(scanner: scanner);
       await c.scan();
 
       expect(c.items.length, 3);
-      expect(c.selected, {'${home.path}/c/cache1', '${home.path}/c/cache2'});
+      expect(c.selected, {at('c/cache1'), at('c/cache2')});
       expect(c.selectedBytes, 3000);
       expect(c.selectedReviewItems, isEmpty);
 
-      c.toggle('${home.path}/r/archive', true);
+      c.toggle(at('r/archive'), true);
       expect(c.selectedReviewItems.single.name, 'archive');
-      c.toggle('${home.path}/r/archive', false);
+      c.toggle(at('r/archive'), false);
 
       final freed = await c.cleanSelected();
       expect(freed, 3000);
@@ -192,11 +197,11 @@ void main() {
       write('c/a/f', 10);
       write('c/b/f', 10);
       final scanner = JunkScanner(
-        platform: CleanerPlatform.macos,
-        env: macEnv(),
+        platform: _host,
+        env: homeEnv(),
         sizer: _WalkSizer(),
         targetsOverride: [
-          ScanTarget(id: 'c', group: TargetGroup.system, safety: Safety.safe, paths: {CleanerPlatform.macos: ['~/c']}),
+          ScanTarget(id: 'c', group: TargetGroup.system, safety: Safety.safe, paths: {_host: ['~/c']}),
         ],
       );
       final c = JunkController(scanner: scanner);

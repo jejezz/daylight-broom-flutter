@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:daylight_broom/cleaner/disk_info.dart';
 import 'package:daylight_broom/engine/history.dart';
 import 'package:daylight_broom/engine/tidy_engine.dart';
 import 'package:daylight_broom/engine/tidy_service.dart';
@@ -51,7 +52,13 @@ void main() {
           locale: const Locale('ko'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: BroomShell(onAbout: onAbout, service: service, loginItem: LoginItemController(null)),
+          home: BroomShell(
+            onAbout: onAbout,
+            service: service,
+            loginItem: LoginItemController(null),
+            // 실제 디스크는 읽지 않는다: Windows 는 PowerShell 을 띄워 위젯 테스트에 타이머가 남는다.
+            disk: DiskController(DiskInfo(isMac: false, isWindows: false)),
+          ),
         ),
       );
 
