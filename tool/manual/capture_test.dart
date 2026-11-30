@@ -382,6 +382,8 @@ void main() {
         await tester.pump();
       }
       BuildContext ctx() => tester.element(find.byType(HomeScreen, skipOffstage: false));
+      // ctx 는 값이 아니라 부를 때마다 context 를 새로 찾는 함수라 async 간격을 넘겨도 낡지 않는다.
+      // ignore: use_build_context_synchronously
       await act(tester, ctx);
       for (var i = 0; i < 6; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
