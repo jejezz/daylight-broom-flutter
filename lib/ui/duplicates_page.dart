@@ -141,7 +141,6 @@ class DuplicatesPageState extends State<DuplicatesPage> {
         status: text,
         done: c.status == DuplicateStatus.done,
         note: c.status == DuplicateStatus.idle ? l10n.dupSkipNote : null,
-        onTap: _pick,
       );
       final service = widget.service;
       if (service == null || service.duplicateHistory.isEmpty) return zone;
@@ -185,9 +184,10 @@ class DuplicatesPageState extends State<DuplicatesPage> {
   }
 }
 
-/// 폴더를 끌어다 놓는 큰 영역. 누르면 폴더 고르기 창이 뜬다. 끌고 들어오면 테두리와 빛이 강해진다.
+/// 폴더를 끌어다 놓는 큰 영역. 누름에는 반응하지 않는다 (폴더 고르기는 머리의 단추로).
+/// 끌고 들어오면 테두리와 빛이 강해진다.
 class _DropZone extends StatelessWidget {
-  const _DropZone({required this.active, required this.status, required this.done, required this.onTap, this.note});
+  const _DropZone({required this.active, required this.status, required this.done, this.note});
 
   /// 기록과 함께 보일 때의 높이. 놓기 편하도록 이보다 작게 줄이지 않는다.
   static const height = 220.0;
@@ -196,7 +196,6 @@ class _DropZone extends StatelessWidget {
   final String status;
   final bool done;
   final String? note;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -206,57 +205,50 @@ class _DropZone extends StatelessWidget {
     const accent = BroomAccent.violet;
     final muted = theme.colorScheme.onSurfaceVariant;
     return Semantics(
-      button: true,
       label: l10n.dupDropTitle,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            constraints: const BoxConstraints(minHeight: height),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: active ? accent : b.borderStrong, width: active ? 2 : 1.5),
-              gradient: LinearGradient(
-                colors: active
-                    ? [accent.withValues(alpha: 0.16), accent.withValues(alpha: 0.08)]
-                    : [b.glassTop, b.glassBottom],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-              boxShadow: active ? b.glow(accent, blur: 40, alpha: 0.35) : null,
-            ),
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 460),
-                child: SingleChildScrollView(
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(active ? Icons.file_download_rounded : Icons.drive_folder_upload_rounded,
-                        size: 44, color: active ? accent : muted),
-                    const SizedBox(height: AppSpacing.md),
-                    Text(active ? l10n.dupDropRelease : l10n.dupDropTitle,
-                        textAlign: TextAlign.center, style: theme.textTheme.titleSmall),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(l10n.dupDropHint, textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
-                    if (!active) ...[
-                      const SizedBox(height: AppSpacing.md),
-                      Row(mainAxisSize: MainAxisSize.min, children: [
-                        if (done) ...[
-                          Icon(Icons.check_circle_outline_rounded, size: 16, color: muted),
-                          const SizedBox(width: AppSpacing.xs),
-                        ],
-                        Flexible(child: Text(status, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium)),
-                      ]),
-                      if (note != null) ...[
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(note!, textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
-                      ],
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        constraints: const BoxConstraints(minHeight: height),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: active ? accent : b.borderStrong, width: active ? 2 : 1.5),
+          gradient: LinearGradient(
+            colors: active
+                ? [accent.withValues(alpha: 0.16), accent.withValues(alpha: 0.08)]
+                : [b.glassTop, b.glassBottom],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+          boxShadow: active ? b.glow(accent, blur: 40, alpha: 0.35) : null,
+        ),
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Icon(active ? Icons.file_download_rounded : Icons.drive_folder_upload_rounded,
+                    size: 44, color: active ? accent : muted),
+                const SizedBox(height: AppSpacing.md),
+                Text(active ? l10n.dupDropRelease : l10n.dupDropTitle,
+                    textAlign: TextAlign.center, style: theme.textTheme.titleSmall),
+                const SizedBox(height: AppSpacing.xs),
+                Text(l10n.dupDropHint, textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
+                if (!active) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (done) ...[
+                      Icon(Icons.check_circle_outline_rounded, size: 16, color: muted),
+                      const SizedBox(width: AppSpacing.xs),
                     ],
+                    Flexible(child: Text(status, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium)),
                   ]),
-                ),
-              ),
+                  if (note != null) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(note!, textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
+                  ],
+                ],
+              ]),
             ),
           ),
         ),

@@ -341,12 +341,18 @@ void main() {
       ops: _Ops(),
     );
     final key = GlobalKey<DuplicatesPageState>();
+    var picks = 0;
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.dark(),
       locale: const Locale('ko'),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: Scaffold(body: DuplicatesPage(key: key, controller: c, disk: _Disk(), service: service)),
+      home: Scaffold(
+        body: DuplicatesPage(key: key, controller: c, disk: _Disk(), service: service, pickFolder: (_) async {
+          picks++;
+          return null;
+        }),
+      ),
     ));
 
     final zone = find.text('폴더를 여기에 끌어다 놓으세요');
@@ -356,6 +362,11 @@ void main() {
     expect(tester.getTopLeft(zone).dy, lessThan(tester.getTopLeft(history).dy));
     expect(find.text('중복 파일 1개 정리'), findsOneWidget);
     expect(find.textContaining('정크'), findsNothing); // 정크 기록은 개요에만
+
+    // 놓기 영역은 누름에 반응하지 않는다 (폴더 고르기는 머리의 단추로).
+    await tester.tap(zone);
+    await tester.pump();
+    expect(picks, 0);
 
     // 파일만 놓으면 찾지 않고 알린다.
     key.currentState!.handleDrop([file.path]);
