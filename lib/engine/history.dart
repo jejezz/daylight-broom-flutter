@@ -5,7 +5,22 @@ import '../storage/json_file.dart';
 
 /// [move]·[trash]는 규칙 정리, [junk]는 정크 정리(영구 삭제), [uninstall]은 앱 제거(휴지통),
 /// [duplicates]는 중복 파일 정리(휴지통).
-enum HistoryKind { move, trash, junk, uninstall, duplicates }
+enum HistoryKind {
+  move,
+  trash,
+  junk,
+  uninstall,
+  duplicates;
+
+  /// 규칙 정리 기록 (자동 정리 화면).
+  static const tidy = {move, trash};
+
+  /// 정크 정리·앱 제거 기록 (개요 화면).
+  static const cleanup = {junk, uninstall};
+
+  /// 중복 파일 정리 기록 (중복 파일 화면).
+  static const duplicate = {duplicates};
+}
 
 /// 정리한 파일 하나의 기록. 되돌리기에 필요한 경로를 함께 남긴다.
 class HistoryEntry {
@@ -22,6 +37,7 @@ class HistoryEntry {
     this.restoredPath,
     this.bytes,
     this.count,
+    this.hidden = false,
   });
 
   final String id;
@@ -43,11 +59,19 @@ class HistoryEntry {
   final int? bytes;
   final int? count;
 
+  /// 사용자가 기록을 지웠지만, 되돌려 놓은 파일을 재시작 뒤에도 규칙이 다시 옮기지 않게
+  /// 남겨 둔 항목. 화면에는 보이지 않는다 ([TidyService.clearHistory]).
+  final bool hidden;
+
   bool get succeeded => error == null;
   bool get undone => restoredPath != null;
   bool get canUndo => succeeded && !undone && resultPath != null;
 
-  HistoryEntry withRestored(String path) => HistoryEntry(
+  HistoryEntry withRestored(String path) => _copy(restoredPath: path);
+
+  HistoryEntry asHidden() => _copy(hidden: true);
+
+  HistoryEntry _copy({String? restoredPath, bool? hidden}) => HistoryEntry(
         id: id,
         time: time,
         ruleId: ruleId,
@@ -57,9 +81,10 @@ class HistoryEntry {
         sourcePath: sourcePath,
         resultPath: resultPath,
         error: error,
-        restoredPath: path,
+        restoredPath: restoredPath ?? this.restoredPath,
         bytes: bytes,
         count: count,
+        hidden: hidden ?? this.hidden,
       );
 
   Map<String, Object?> toJson() => {
@@ -75,6 +100,7 @@ class HistoryEntry {
         if (restoredPath != null) 'restoredPath': restoredPath,
         if (bytes != null) 'bytes': bytes,
         if (count != null) 'count': count,
+        if (hidden) 'hidden': true,
       };
 
   factory HistoryEntry.fromJson(Map<String, Object?> json) => HistoryEntry(
@@ -90,6 +116,7 @@ class HistoryEntry {
         restoredPath: json['restoredPath'] as String?,
         bytes: json['bytes'] as int?,
         count: json['count'] as int?,
+        hidden: json['hidden'] as bool? ?? false,
       );
 }
 

@@ -171,6 +171,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String get historyTitle => 'Recent activity';
 
   @override
+  String get historyClear => 'Clear history';
+
+  @override
+  String get historyClearTitle => 'Clear recent activity?';
+
+  @override
+  String get historyClearBody =>
+      'This only clears the list. Tidied files stay where they are, and cleared entries can no longer be undone.';
+
+  @override
+  String get activityHistoryTitle => 'Recent cleanups';
+
+  @override
+  String get activityHistoryClearBody =>
+      'This only clears the list. Apps moved to the Trash stay in the Trash.';
+
+  @override
+  String get dupHistoryTitle => 'Recently cleaned duplicates';
+
+  @override
+  String get dupHistoryClearBody =>
+      'This only clears the list. Files moved to the Trash stay in the Trash.';
+
+  @override
+  String get dupDropTitle => 'Drop a folder here';
+
+  @override
+  String get dupDropHint => 'Finding duplicates starts as soon as you drop it.';
+
+  @override
+  String get dupDropRelease => 'Release to start scanning';
+
+  @override
+  String get dupDropNotFolder => 'Only folders can be dropped.';
+
+  @override
+  String get dupDropBusy => 'Drop it again once the current task finishes.';
+
+  @override
   String get historyEmpty => 'No files tidied yet.';
 
   @override
