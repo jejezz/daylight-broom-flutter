@@ -380,6 +380,24 @@ abstract class AppLocalizations {
   /// **'최근 기록'**
   String get historyTitle;
 
+  /// No description provided for @historyClear.
+  ///
+  /// In ko, this message translates to:
+  /// **'기록 지우기'**
+  String get historyClear;
+
+  /// No description provided for @historyClearTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'최근 기록을 지울까요?'**
+  String get historyClearTitle;
+
+  /// No description provided for @historyClearBody.
+  ///
+  /// In ko, this message translates to:
+  /// **'목록에서만 지웁니다. 정리한 파일은 그대로이고, 지운 기록은 되돌리기를 할 수 없습니다.'**
+  String get historyClearBody;
+
   /// No description provided for @historyEmpty.
   ///
   /// In ko, this message translates to:

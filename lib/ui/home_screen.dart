@@ -72,6 +72,22 @@ class HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _clearHistory() async {
+    final l10n = AppLocalizations.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.historyClearTitle),
+        content: Text(l10n.historyClearBody),
+        actions: [
+          TextButton(autofocus: true, onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.historyClear)),
+        ],
+      ),
+    );
+    if (ok == true) await widget.service.clearHistory();
+  }
+
   void _toast(String message, {String? copyable}) {
     final l10n = AppLocalizations.of(context);
     ScaffoldMessenger.of(context)
@@ -116,12 +132,20 @@ class HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _section(String title, Widget body) => GlassCard(
+  Widget _section(String title, Widget body, {Widget? action}) => GlassCard(
         padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.sm),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: Theme.of(context).textTheme.titleSmall),
+            SizedBox(
+              height: 32,
+              child: Row(
+                children: [
+                  Expanded(child: Text(title, style: Theme.of(context).textTheme.titleSmall)),
+                  ?action,
+                ],
+              ),
+            ),
             const SizedBox(height: AppSpacing.sm),
             Expanded(child: body),
           ],
@@ -184,7 +208,17 @@ class HomeScreenState extends State<HomeScreen> {
                 const SizedBox(width: AppSpacing.xl),
                 Expanded(
                   flex: 6,
-                  child: _section(l10n.historyTitle, HistoryList(entries: service.history, onUndo: _undo)),
+                  child: _section(
+                    l10n.historyTitle,
+                    HistoryList(entries: service.history, onUndo: _undo),
+                    action: service.history.isEmpty
+                        ? null
+                        : TextButton.icon(
+                            onPressed: _clearHistory,
+                            icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                            label: Text(l10n.historyClear),
+                          ),
+                  ),
                 ),
               ],
             ),

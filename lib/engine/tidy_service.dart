@@ -24,8 +24,9 @@ class TidyService extends ChangeNotifier {
 
   List<Rule> get rules => _rules;
 
-  /// 최신 항목이 앞.
-  List<HistoryEntry> get history => _history;
+  /// 화면에 보일 기록. 최신 항목이 앞. 지운 기록([HistoryEntry.hidden])은 빠진다.
+  List<HistoryEntry> get history => _visible;
+  List<HistoryEntry> _visible = const [];
 
   /// 폴더를 읽지 못하는 등의 마지막 감시 오류. 확인하면 [dismissWatchError]로 지운다.
   Object? get watchError => _watchError;
@@ -103,6 +104,14 @@ class TidyService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 최근 기록을 지운다. 파일은 건드리지 않는다. 되돌려 놓은 항목만은 숨긴 채 남겨서,
+  /// 재시작 뒤에도 규칙이 그 파일을 다시 옮기지 않게 한다 ([init]).
+  Future<void> clearHistory() async {
+    _history = [for (final h in _history) if (h.undone) h.asHidden()];
+    await historyStore.save(_history);
+    notifyListeners();
+  }
+
   void dismissWatchError() {
     _watchError = null;
     notifyListeners();
@@ -136,6 +145,12 @@ class TidyService extends ChangeNotifier {
     _history = [...entries.reversed, ..._history].take(HistoryStore.maxEntries).toList();
     await historyStore.save(_history);
     notifyListeners();
+  }
+
+  @override
+  void notifyListeners() {
+    _visible = List.unmodifiable(_history.where((h) => !h.hidden));
+    super.notifyListeners();
   }
 
   @override

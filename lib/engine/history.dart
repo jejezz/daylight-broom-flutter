@@ -22,6 +22,7 @@ class HistoryEntry {
     this.restoredPath,
     this.bytes,
     this.count,
+    this.hidden = false,
   });
 
   final String id;
@@ -43,11 +44,19 @@ class HistoryEntry {
   final int? bytes;
   final int? count;
 
+  /// 사용자가 기록을 지웠지만, 되돌려 놓은 파일을 재시작 뒤에도 규칙이 다시 옮기지 않게
+  /// 남겨 둔 항목. 화면에는 보이지 않는다 ([TidyService.clearHistory]).
+  final bool hidden;
+
   bool get succeeded => error == null;
   bool get undone => restoredPath != null;
   bool get canUndo => succeeded && !undone && resultPath != null;
 
-  HistoryEntry withRestored(String path) => HistoryEntry(
+  HistoryEntry withRestored(String path) => _copy(restoredPath: path);
+
+  HistoryEntry asHidden() => _copy(hidden: true);
+
+  HistoryEntry _copy({String? restoredPath, bool? hidden}) => HistoryEntry(
         id: id,
         time: time,
         ruleId: ruleId,
@@ -57,9 +66,10 @@ class HistoryEntry {
         sourcePath: sourcePath,
         resultPath: resultPath,
         error: error,
-        restoredPath: path,
+        restoredPath: restoredPath ?? this.restoredPath,
         bytes: bytes,
         count: count,
+        hidden: hidden ?? this.hidden,
       );
 
   Map<String, Object?> toJson() => {
@@ -75,6 +85,7 @@ class HistoryEntry {
         if (restoredPath != null) 'restoredPath': restoredPath,
         if (bytes != null) 'bytes': bytes,
         if (count != null) 'count': count,
+        if (hidden) 'hidden': true,
       };
 
   factory HistoryEntry.fromJson(Map<String, Object?> json) => HistoryEntry(
@@ -90,6 +101,7 @@ class HistoryEntry {
         restoredPath: json['restoredPath'] as String?,
         bytes: json['bytes'] as int?,
         count: json['count'] as int?,
+        hidden: json['hidden'] as bool? ?? false,
       );
 }
 

@@ -171,6 +171,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get historyTitle => 'Recent activity';
 
   @override
+  String get historyClear => 'Clear history';
+
+  @override
+  String get historyClearTitle => 'Clear recent activity?';
+
+  @override
+  String get historyClearBody =>
+      'This only clears the list. Tidied files stay where they are, and cleared entries can no longer be undone.';
+
+  @override
   String get historyEmpty => 'No files tidied yet.';
 
   @override

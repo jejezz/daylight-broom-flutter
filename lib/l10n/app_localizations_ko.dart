@@ -168,6 +168,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get historyTitle => '최근 기록';
 
   @override
+  String get historyClear => '기록 지우기';
+
+  @override
+  String get historyClearTitle => '최근 기록을 지울까요?';
+
+  @override
+  String get historyClearBody =>
+      '목록에서만 지웁니다. 정리한 파일은 그대로이고, 지운 기록은 되돌리기를 할 수 없습니다.';
+
+  @override
   String get historyEmpty => '아직 정리한 파일이 없습니다.';
 
   @override
