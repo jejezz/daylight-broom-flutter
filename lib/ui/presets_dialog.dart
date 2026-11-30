@@ -74,35 +74,46 @@ class _PresetsDialogState extends State<_PresetsDialog> {
       title: Text(_l10n.presetsTitle),
       content: SizedBox(
         width: 480,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(_l10n.presetsIntro, style: theme.textTheme.bodySmall),
-            const SizedBox(height: AppSpacing.md),
-            for (final p in RulePreset.values)
-              CheckboxListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                value: _selected.contains(p) && !_exists(p),
-                onChanged: _exists(p) ? null : (v) => setState(() => v! ? _selected.add(p) : _selected.remove(p)),
-                title: Text(presetLabel(_l10n, p)),
-                subtitle: Text(
-                  p.extensions.join(', '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                secondary: Text(
-                  _exists(p)
-                      ? _l10n.presetsAlready
-                      : _counts[p] == null
-                          ? ''
-                          : _l10n.presetCount(_counts[p]!),
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-          ],
+        // 창이 낮거나 글자가 크면 본문만 스크롤하고 제목과 단추는 남긴다.
+        // 항목의 강조 표시가 스크롤 영역 밖에 그려지지 않게 Material 로 잘라 낸다.
+        child: Material(
+          type: MaterialType.transparency,
+          clipBehavior: Clip.hardEdge,
+          child: SingleChildScrollView(
+            // 오른쪽 여백은 스크롤 막대가 파일 개수를 가리지 않게 둔다.
+            padding: const EdgeInsets.only(right: AppSpacing.md),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_l10n.presetsIntro, style: theme.textTheme.bodySmall),
+                const SizedBox(height: AppSpacing.md),
+                for (final p in RulePreset.values)
+                  CheckboxListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    value: _selected.contains(p) && !_exists(p),
+                    onChanged:
+                        _exists(p) ? null : (v) => setState(() => v! ? _selected.add(p) : _selected.remove(p)),
+                    title: Text(presetLabel(_l10n, p)),
+                    subtitle: Text(
+                      p.extensions.join(', '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    secondary: Text(
+                      _exists(p)
+                          ? _l10n.presetsAlready
+                          : _counts[p] == null
+                              ? ''
+                              : _l10n.presetCount(_counts[p]!),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
       actions: [
