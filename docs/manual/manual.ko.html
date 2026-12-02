@@ -5,10 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Daylight Broom 사용 설명서</title>
 <style>
-  /* 앱과 같은 글꼴(서울남산체). 저장소의 assets/fonts 를 그대로 쓴다. */
-  @font-face { font-family: "SeoulNamsan"; font-weight: 400; src: url("../../assets/fonts/seoul_namsan_regular.ttf"); }
-  @font-face { font-family: "SeoulNamsan"; font-weight: 700; src: url("../../assets/fonts/seoul_namsan_bold.ttf"); }
-  @font-face { font-family: "SeoulNamsan"; font-weight: 800; src: url("../../assets/fonts/seoul_namsan_extra_bold.ttf"); }
+  /* 앱과 같은 글꼴(고운돋움). 저장소의 assets/fonts 를 그대로 쓴다. */
+  @font-face { font-family: "GowunDodum"; font-weight: 400; src: url("../../assets/fonts/GowunDodum-Regular.ttf"); }
 
   :root {
     --ink: #1c2033;
@@ -30,8 +28,8 @@
   @page {
     size: A4;
     margin: 18mm 17mm 20mm 17mm;
-    @bottom-center { content: counter(page); font-family: "SeoulNamsan", sans-serif; font-size: 8.5pt; color: #8a8fa3; }
-    @bottom-right { content: "Daylight Broom 사용 설명서"; font-family: "SeoulNamsan", sans-serif; font-size: 8pt; color: #a4a8b8; }
+    @bottom-center { content: counter(page); font-family: "GowunDodum", sans-serif; font-size: 8.5pt; color: #8a8fa3; }
+    @bottom-right { content: "Daylight Broom 사용 설명서"; font-family: "GowunDodum", sans-serif; font-size: 8pt; color: #a4a8b8; }
   }
   @page cover { margin: 0; @bottom-center { content: none; } @bottom-right { content: none; } }
   @page toc { @bottom-center { content: none; } }
@@ -42,7 +40,7 @@
     margin: 0;
     background: #fff;
     color: var(--ink);
-    font-family: "SeoulNamsan", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    font-family: "GowunDodum", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
     font-size: 10pt;
     line-height: 1.7;
     word-break: keep-all;
@@ -954,7 +952,7 @@
   <div class="end">
     <img src="../../assets/icon/app_icon.png" alt="">
     Daylight Broom · MIT 라이선스 · © 2026 Jongyun Ahn<br>
-    글꼴: 서울남산체(서울특별시) · 아이콘: Icons8<br>
+    글꼴: 고운돋움(서울특별시) · 아이콘: Icons8<br>
     문의와 버그 신고: <code>github.com/jejezz/daylight-broom-flutter/issues</code>
   </div>
 </section>

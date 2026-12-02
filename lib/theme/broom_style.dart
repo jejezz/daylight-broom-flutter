@@ -1,7 +1,7 @@
 // MacBroom에서 가져온 "Broom" 시각 언어 — 그라디언트, 글래스, 글로우.
 //
 // 규약 테마(app_theme.dart)를 대체하지 않고 그 위에 얹는다: 라이트/다크 ColorScheme,
-// SeoulNamsan 글꼴, 간격·모서리 토큰은 그대로 두고, 앱 고유의 장식만 ThemeExtension 으로
+// GowunDodum 글꼴, 간격·모서리 토큰은 그대로 두고, 앱 고유의 장식만 ThemeExtension 으로
 // 둔다 (theming.md §2: 앱 고유 색은 라이트·다크 한 쌍으로). 글자는 Theme.textTheme 을 쓴다.
 
 import 'package:flutter/material.dart';

@@ -19,11 +19,9 @@ void main() {
 
   // 실제 글꼴이어야 높이가 앱과 같다.
   setUpAll(() async {
-    final font = FontLoader('SeoulNamsan');
-    for (final weight in ['regular', 'bold', 'extra_bold']) {
-      final bytes = File('assets/fonts/seoul_namsan_$weight.ttf').readAsBytesSync();
-      font.addFont(Future.value(ByteData.sublistView(bytes)));
-    }
+    final font = FontLoader('GowunDodum');
+    final bytes = File('assets/fonts/GowunDodum-Regular.ttf').readAsBytesSync();
+    font.addFont(Future.value(ByteData.sublistView(bytes)));
     await font.load();
   });
 

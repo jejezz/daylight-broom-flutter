@@ -196,10 +196,8 @@ Future<ui.Image> _crop(ui.Image source, Rect area) async {
 Future<void> _loadFonts() async {
   final flutterRoot = Platform.environment['FLUTTER_ROOT'] ?? '';
   Future<ByteData> bytes(String path) async => ByteData.view((await File(path).readAsBytes()).buffer);
-  final app = FontLoader('SeoulNamsan');
-  for (final f in ['regular', 'bold', 'extra_bold']) {
-    app.addFont(bytes('assets/fonts/seoul_namsan_$f.ttf'));
-  }
+  final app = FontLoader('GowunDodum');
+  app.addFont(bytes('assets/fonts/GowunDodum-Regular.ttf'));
   await app.load();
   await (FontLoader('MaterialIcons')..addFont(bytes('$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf'))).load();
 }
