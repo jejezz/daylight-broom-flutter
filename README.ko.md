@@ -78,7 +78,7 @@ README 스크린샷은 위젯 테스트가 가짜 데이터로 그리므로 개�
 
 ## 크레딧
 
-- 글꼴: [서울남산체](https://www.seoul.go.kr/seoul/font.do) (서울특별시)
+- 글꼴: [고운돋움](https://github.com/yangheeryu/Gowun-Dodum) (SIL OFL)
 - 아이콘: [Icons8](https://icons8.com)
 
 ## 라이선스
