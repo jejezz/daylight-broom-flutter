@@ -74,7 +74,7 @@ flutter run -d macos
 
 README 스크린샷은 위젯 테스트가 가짜 데이터로 그리므로 개인 경로가 들어가지 않습니다: `flutter test tool/screenshots/capture_test.dart` 다음 `tool/readme/frame.py`.
 
-릴리스: `scripts/bump-version.sh patch` → 병합 → `vX.Y.Z` 태그. OS마다(Windows는 Git Bash) `scripts/package.sh --upload vX.Y.Z`를 실행해 초안 릴리스에 올린 뒤 게시합니다. 규칙: [application-release-templates/conventions](https://github.com/jejezz/application-release-templates/tree/main/conventions).
+릴리스: `scripts/bump-version.sh patch` → 병합 → `vX.Y.Z` 태그. CI가 모든 플랫폼을 빌드해서 올립니다. 규칙: [application-release-templates/conventions](https://github.com/jejezz/application-release-templates/tree/main/conventions).
 
 ## 크레딧
 
