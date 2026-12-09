@@ -74,7 +74,7 @@ Adding a junk category: add a `ScanTarget` (paths per OS, safety rating) to `lib
 
 README screenshots are rendered by a widget test with sample data, so no personal paths end up in them: `flutter test tool/screenshots/capture_test.dart`, then `tool/readme/frame.py`.
 
-Releasing: `scripts/bump-version.sh patch`, merge, then tag `vX.Y.Z` — CI builds and publishes every platform. Rules: [application-release-templates/conventions](https://github.com/jejezz/application-release-templates/tree/main/conventions).
+Releasing: `scripts/bump-version.sh patch`, merge, then tag `vX.Y.Z`; running `gh workflow run release.yml --ref vX.Y.Z -f publish=true` on that tag (Daylight Taskbench does it) builds and publishes every platform. Rules: [application-release-templates/conventions](https://github.com/jejezz/application-release-templates/tree/main/conventions).
 
 ## Credits
 
