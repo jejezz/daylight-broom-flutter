@@ -1313,4 +1313,43 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get junkPermanentNote => '휴지통을 거치지 않아 복구할 수 없고, 용량이 바로 확보됩니다.';
+
+  @override
+  String get dupBackup => '백업 폴더로 옮기고 삭제';
+
+  @override
+  String get dupBackupPick => '백업할 폴더 고르기';
+
+  @override
+  String get dupBackupInside => '찾은 폴더 안은 백업 폴더로 쓸 수 없습니다. 다른 폴더를 고르세요.';
+
+  @override
+  String get dupBackupConfirmTitle => '백업 폴더로 옮기고 삭제할까요?';
+
+  @override
+  String dupBackupConfirmBody(int count, String size, String dest) {
+    return '$count개 파일($size)을 아래 폴더로 옮깁니다. 고른 폴더 이름과 하위 경로를 그대로 두어 어떤 파일이었는지 알 수 있습니다.\n\n원래 자리에서는 영구히 사라지며 휴지통에서 되돌릴 수 없습니다. 백업 폴더에만 남습니다. 묶음마다 하나 이상은 남깁니다.\n\n$dest';
+  }
+
+  @override
+  String get dupBackupConfirmAction => '옮기고 삭제';
+
+  @override
+  String dupMovedBackup(String size, String dest) {
+    return '$size를 백업 폴더로 옮겼습니다: $dest';
+  }
+
+  @override
+  String dupBackingUpProgress(int done, int total) {
+    return '백업 폴더로 옮기는 중… $done / $total';
+  }
+
+  @override
+  String historyDuplicatesBackupWhere(String folder, String size, String dest) {
+    return '백업 폴더로 이동 · $folder · $size · $dest';
+  }
+
+  @override
+  String get historyDuplicatesBackupHint =>
+      '중복 파일을 백업 폴더로 옮겼습니다. 원래 자리에서는 지워졌으니 되돌리려면 백업 폴더에서 직접 가져오세요.';
 }

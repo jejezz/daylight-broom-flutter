@@ -186,6 +186,37 @@ void main() {
       expect(c.groups.single.files.map((f) => f.path), [paths[0], paths[2], paths[3]]);
     });
 
+    test('백업 폴더로 옮기면 고른 폴더 이름과 하위 경로를 두고 원래 자리에서는 사라진다', () async {
+      final base = Directory.systemTemp.createTempSync('daylight_broom_dup_backup_');
+      addTearDown(() => base.deleteSync(recursive: true));
+      final sub = Directory(p.join(base.path, 'photos', 'sub'))..createSync(recursive: true);
+      final top = p.join(base.path, 'photos');
+      final a = (File(p.join(top, 'a.txt'))..writeAsStringSync('x')).path;
+      final b = (File(p.join(sub.path, 'b.txt'))..writeAsStringSync('x')).path;
+      final dest = p.join(base.path, 'backup');
+      final fake = _FakeScan();
+      final records = <HistoryEntry>[];
+      final c = DuplicateController(starter: fake.start, ops: SystemFileOps(), onRecord: records.add);
+      final scanning = c.scan(top);
+      await Future<void>.delayed(Duration.zero);
+      final g = _group('h', 1, [a, b]);
+      fake.group(g);
+      fake.done.complete(DuplicateScanResult(root: top, groups: [g], scannedFiles: 2, unreadable: 0));
+      await scanning;
+
+      expect(c.canBackupTo(top), isFalse);
+      expect(c.canBackupTo(p.join(top, 'sub')), isFalse);
+      expect(c.canBackupTo(dest), isTrue);
+
+      c.selectAllButOldest(); // b
+      await c.backupSelected(dest);
+      expect(File(b).existsSync(), isFalse);
+      expect(File(p.join(dest, 'photos', 'sub', 'b.txt')).existsSync(), isTrue);
+      expect(File(a).existsSync(), isTrue);
+      expect(c.lastBackupDir, dest);
+      expect(records.single.resultPath, dest);
+    });
+
     test('FileOpsBatchTrasher 는 하나씩 보내고 실패도 결과로 알린다', () async {
       final ops = _Ops()..failOn.add('/b');
       final results = await FileOpsBatchTrasher(ops).trashAll(['/a', '/b', '/c']).toList();

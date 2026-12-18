@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
 
 import '../engine/batch_trash.dart';
 import '../engine/file_ops.dart';
@@ -20,10 +21,12 @@ class DuplicateController extends ChangeNotifier {
   DuplicateController({DuplicateScanStarter? starter, FileOps? ops, BatchTrasher? trasher, this.onChanged, this.onRecord})
       : _starter = starter ??
             ((root, onProgress, onGroup) => startDuplicateScan(root, onProgress: onProgress, onGroup: onGroup)),
+        _ops = ops ?? SystemFileOps(),
         _trasher = trasher ?? (ops != null ? FileOpsBatchTrasher(ops) : SystemBatchTrasher());
 
   final DuplicateScanStarter _starter;
   final BatchTrasher _trasher;
+  final FileOps _ops;
 
   /// 휴지통으로 보낸 뒤 (디스크 여유 용량을 다시 읽는 데 쓴다).
   final VoidCallback? onChanged;
@@ -43,6 +46,12 @@ class DuplicateController extends ChangeNotifier {
   final Set<String> selected = {};
 
   bool trashing = false;
+
+  /// 지금 하는 일이 백업 폴더로 옮기는 것인지 (휴지통이 아니라).
+  bool backingUp = false;
+
+  /// 마지막으로 백업한 폴더 (알림용). 휴지통으로 보냈으면 null.
+  String? lastBackupDir;
 
   /// 휴지통으로 보내는 중의 진행: 끝낸 수 / 전체 수, 방금 끝낸 파일.
   int trashDone = 0;
@@ -164,6 +173,7 @@ class DuplicateController extends ChangeNotifier {
 
   void _clearNotices() {
     lastMoved = null;
+    lastBackupDir = null;
     failedCount = 0;
     failedReason = null;
     trashStopped = false;
@@ -180,7 +190,33 @@ class DuplicateController extends ChangeNotifier {
   /// 고른 파일을 휴지통으로 보낸다.
   Future<void> trashSelected() => _trash({...selected});
 
-  Future<void> _trash(Set<String> paths) async {
+  /// [dest]를 백업 폴더로 쓸 수 있는지. 찾은 폴더 안이면 옮긴 파일이 다시 중복으로 잡히므로 안 된다.
+  bool canBackupTo(String dest) {
+    final root = folder;
+    if (root == null) return true;
+    return !p.equals(dest, root) && !p.isWithin(root, dest);
+  }
+
+  /// 고른 파일을 [dest] 아래로 옮긴다. 원래 자리에서는 영구히 사라지고 백업 폴더에만 남는다.
+  Future<void> backupSelected(String dest) => _trash({...selected}, backupDir: dest);
+
+  /// `dest/<고른 폴더 이름>/<상대 경로>`로 옮긴다. 같은 이름이 있으면 번호를 붙인다.
+  Stream<TrashResult> _backupAll(List<String> paths, String dest) async* {
+    final root = folder ?? '';
+    for (final path in paths) {
+      try {
+        final dir = p.dirname(path);
+        final rel = p.isWithin(root, dir) ? p.relative(dir, from: root) : '';
+        final to = await _ops.move(path, p.join(dest, p.basename(root), rel));
+        yield TrashResult(path, null, to);
+      } on Object catch (e) {
+        yield TrashResult(path, '$e');
+      }
+    }
+  }
+
+  Future<void> _trash(Set<String> paths, {String? backupDir}) async {
+    if (backupDir != null && !canBackupTo(backupDir)) return;
     if (trashing || paths.isEmpty) return;
     // 찾는 중에도 지울 수 있으므로 지금 보이는 묶음을 기준으로 한다.
     final bytesOf = <String, int>{};
@@ -195,6 +231,7 @@ class DuplicateController extends ChangeNotifier {
     if (bytesOf.isEmpty) return;
 
     trashing = true;
+    backingUp = backupDir != null;
     _stopTrash = false;
     trashDone = 0;
     trashTotal = bytesOf.length;
@@ -206,7 +243,9 @@ class DuplicateController extends ChangeNotifier {
     final moved = <String>{};
     var movedBytes = 0;
     try {
-      await for (final r in _trasher.trashAll(bytesOf.keys.toList())) {
+      final list = bytesOf.keys.toList();
+      final results = backupDir == null ? _trasher.trashAll(list) : _backupAll(list, backupDir);
+      await for (final r in results) {
         if (r.ok) {
           moved.add(r.path);
           movedBytes += bytesOf[r.path] ?? 0;
@@ -245,7 +284,9 @@ class DuplicateController extends ChangeNotifier {
     failedCount = failed.length;
     failedReason = failed.values.isEmpty ? null : failed.values.first;
     lastMoved = movedBytes > 0 ? movedBytes : null;
+    lastBackupDir = lastMoved == null ? null : backupDir;
     trashing = false;
+    backingUp = false;
 
     if (moved.isNotEmpty) {
       final now = DateTime.now();
@@ -260,6 +301,7 @@ class DuplicateController extends ChangeNotifier {
         sourcePath: root,
         bytes: movedBytes,
         count: moved.length,
+        resultPath: backupDir,
       ));
     }
     notifyListeners();

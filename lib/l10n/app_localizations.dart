@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -2335,6 +2332,66 @@ abstract class AppLocalizations {
   /// In ko, this message translates to:
   /// **'휴지통을 거치지 않아 복구할 수 없고, 용량이 바로 확보됩니다.'**
   String get junkPermanentNote;
+
+  /// No description provided for @dupBackup.
+  ///
+  /// In ko, this message translates to:
+  /// **'백업 폴더로 옮기고 삭제'**
+  String get dupBackup;
+
+  /// No description provided for @dupBackupPick.
+  ///
+  /// In ko, this message translates to:
+  /// **'백업할 폴더 고르기'**
+  String get dupBackupPick;
+
+  /// No description provided for @dupBackupInside.
+  ///
+  /// In ko, this message translates to:
+  /// **'찾은 폴더 안은 백업 폴더로 쓸 수 없습니다. 다른 폴더를 고르세요.'**
+  String get dupBackupInside;
+
+  /// No description provided for @dupBackupConfirmTitle.
+  ///
+  /// In ko, this message translates to:
+  /// **'백업 폴더로 옮기고 삭제할까요?'**
+  String get dupBackupConfirmTitle;
+
+  /// No description provided for @dupBackupConfirmBody.
+  ///
+  /// In ko, this message translates to:
+  /// **'{count}개 파일({size})을 아래 폴더로 옮깁니다. 고른 폴더 이름과 하위 경로를 그대로 두어 어떤 파일이었는지 알 수 있습니다.\n\n원래 자리에서는 영구히 사라지며 휴지통에서 되돌릴 수 없습니다. 백업 폴더에만 남습니다. 묶음마다 하나 이상은 남깁니다.\n\n{dest}'**
+  String dupBackupConfirmBody(int count, String size, String dest);
+
+  /// No description provided for @dupBackupConfirmAction.
+  ///
+  /// In ko, this message translates to:
+  /// **'옮기고 삭제'**
+  String get dupBackupConfirmAction;
+
+  /// No description provided for @dupMovedBackup.
+  ///
+  /// In ko, this message translates to:
+  /// **'{size}를 백업 폴더로 옮겼습니다: {dest}'**
+  String dupMovedBackup(String size, String dest);
+
+  /// No description provided for @dupBackingUpProgress.
+  ///
+  /// In ko, this message translates to:
+  /// **'백업 폴더로 옮기는 중… {done} / {total}'**
+  String dupBackingUpProgress(int done, int total);
+
+  /// No description provided for @historyDuplicatesBackupWhere.
+  ///
+  /// In ko, this message translates to:
+  /// **'백업 폴더로 이동 · {folder} · {size} · {dest}'**
+  String historyDuplicatesBackupWhere(String folder, String size, String dest);
+
+  /// No description provided for @historyDuplicatesBackupHint.
+  ///
+  /// In ko, this message translates to:
+  /// **'중복 파일을 백업 폴더로 옮겼습니다. 원래 자리에서는 지워졌으니 되돌리려면 백업 폴더에서 직접 가져오세요.'**
+  String get historyDuplicatesBackupHint;
 }
 
 class _AppLocalizationsDelegate

@@ -637,5 +637,19 @@
   "dupTrashStopped": "Stopped moving to the Trash. The remaining {count} files are still selected.",
   "@dupTrashStopped": {"placeholders": {"count": {"type": "int"}}},
   "junkPermanentBadge": "Permanent delete",
-  "junkPermanentNote": "Skips the Trash, so it can't be restored, and the space is freed right away."
+  "junkPermanentNote": "Skips the Trash, so it can't be restored, and the space is freed right away.",
+  "dupBackup": "Move to backup folder & delete",
+  "dupBackupPick": "Choose backup folder",
+  "dupBackupInside": "The scanned folder cannot be used as the backup folder. Choose another.",
+  "dupBackupConfirmTitle": "Move to the backup folder and delete?",
+  "dupBackupConfirmBody": "{count} files ({size}) will be moved to the folder below, keeping the scanned folder name and subfolders so you can tell where each file came from.\n\nThey are permanently removed from their original location and cannot be restored from the Trash; only the backup copy remains. At least one file in each group is kept.\n\n{dest}",
+  "@dupBackupConfirmBody": {"placeholders": {"count": {"type": "int"}, "size": {"type": "String"}, "dest": {"type": "String"}}},
+  "dupBackupConfirmAction": "Move and delete",
+  "dupMovedBackup": "Moved {size} to the backup folder: {dest}",
+  "@dupMovedBackup": {"placeholders": {"size": {"type": "String"}, "dest": {"type": "String"}}},
+  "dupBackingUpProgress": "Moving to backup folder… {done} / {total}",
+  "@dupBackingUpProgress": {"placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}},
+  "historyDuplicatesBackupWhere": "Moved to backup · {folder} · {size} · {dest}",
+  "@historyDuplicatesBackupWhere": {"placeholders": {"folder": {"type": "String"}, "size": {"type": "String"}, "dest": {"type": "String"}}},
+  "historyDuplicatesBackupHint": "Duplicates were moved to the backup folder and removed from their original place. To undo, copy them back yourself."
 }

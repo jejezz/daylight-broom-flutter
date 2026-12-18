@@ -1340,4 +1340,44 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get junkPermanentNote =>
       'Skips the Trash, so it can\'t be restored, and the space is freed right away.';
+
+  @override
+  String get dupBackup => 'Move to backup folder & delete';
+
+  @override
+  String get dupBackupPick => 'Choose backup folder';
+
+  @override
+  String get dupBackupInside =>
+      'The scanned folder cannot be used as the backup folder. Choose another.';
+
+  @override
+  String get dupBackupConfirmTitle => 'Move to the backup folder and delete?';
+
+  @override
+  String dupBackupConfirmBody(int count, String size, String dest) {
+    return '$count files ($size) will be moved to the folder below, keeping the scanned folder name and subfolders so you can tell where each file came from.\n\nThey are permanently removed from their original location and cannot be restored from the Trash; only the backup copy remains. At least one file in each group is kept.\n\n$dest';
+  }
+
+  @override
+  String get dupBackupConfirmAction => 'Move and delete';
+
+  @override
+  String dupMovedBackup(String size, String dest) {
+    return 'Moved $size to the backup folder: $dest';
+  }
+
+  @override
+  String dupBackingUpProgress(int done, int total) {
+    return 'Moving to backup folder… $done / $total';
+  }
+
+  @override
+  String historyDuplicatesBackupWhere(String folder, String size, String dest) {
+    return 'Moved to backup · $folder · $size · $dest';
+  }
+
+  @override
+  String get historyDuplicatesBackupHint =>
+      'Duplicates were moved to the backup folder and removed from their original place. To undo, copy them back yourself.';
 }
