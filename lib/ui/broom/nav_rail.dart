@@ -28,14 +28,14 @@ class NavRail extends StatelessWidget {
   final List<NavItem> footer;
   final List<VoidCallback> footerActions;
 
-  /// 단추 좌우 여백. 스크롤바(두께 4 + 끝 여백 2)보다 넓어야 한다.
-  static const double _gutter = 7;
+  /// 단추 좌우 여백. 스크롤바(두께 4 + 끝 여백 2)와 글자 사이가 적어도 11px 떨어지게 한다.
+  static const double _gutter = 17;
 
   @override
   Widget build(BuildContext context) {
     final b = context.broom;
     return Container(
-      width: 84,
+      width: 104,
       decoration: BoxDecoration(color: b.rail, border: Border(right: BorderSide(color: b.border))),
       padding: const EdgeInsets.symmetric(vertical: 18),
       child: Column(
