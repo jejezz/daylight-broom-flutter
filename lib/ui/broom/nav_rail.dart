@@ -28,6 +28,9 @@ class NavRail extends StatelessWidget {
   final List<NavItem> footer;
   final List<VoidCallback> footerActions;
 
+  /// 단추 좌우 여백. 스크롤바(두께 4 + 끝 여백 2)보다 넓어야 한다.
+  static const double _gutter = 7;
+
   @override
   Widget build(BuildContext context) {
     final b = context.broom;
@@ -41,11 +44,22 @@ class NavRail extends StatelessWidget {
           const SizedBox(height: 22),
           // 항목이 많아 창 높이(최소 560)를 넘으면 넘치지 않고 스크롤한다.
           Expanded(
-            child: SingleChildScrollView(
-              child: Column(children: [
-                for (var i = 0; i < items.length; i++)
-                  _RailButton(item: items[i], active: i == index, onTap: () => onChanged(i)),
-              ]),
+            // 스크롤 영역은 레일 전체 폭이어야 한다. 그냥 두면 글자 폭으로 줄어 스크롤바가 아이콘·글자를 덮는다.
+            // 스크롤바는 얇게 오른쪽 끝에 붙이고, 단추의 좌우 여백(_gutter) 안에만 그린다.
+            child: SizedBox(
+              width: double.infinity,
+              child: ScrollbarTheme(
+                data: ScrollbarTheme.of(context).copyWith(
+                  thickness: const WidgetStatePropertyAll(4),
+                  crossAxisMargin: 2,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(children: [
+                    for (var i = 0; i < items.length; i++)
+                      _RailButton(item: items[i], active: i == index, onTap: () => onChanged(i)),
+                  ]),
+                ),
+              ),
             ),
           ),
           for (var i = 0; i < footer.length; i++) _RailButton(item: footer[i], active: false, onTap: footerActions[i], dim: true),
@@ -104,7 +118,7 @@ class _RailButtonState extends State<_RailButton> {
         child: GestureDetector(
           onTap: widget.onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5),
+            padding: const EdgeInsets.symmetric(vertical: 5, horizontal: NavRail._gutter),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               // 활성 알약은 별도 레이어로 페이드한다. 한 BoxDecoration 을 그라디언트와 단색 사이에서
               // 애니메이션하면 양 끝에서 튀어 깜박임으로 보인다.
