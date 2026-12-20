@@ -62,7 +62,12 @@ class HistoryList extends StatelessWidget {
         final (title, where) = switch (e.kind) {
           HistoryKind.junk => (l10n.historyJunkTitle(e.count ?? 0), l10n.historyJunkWhere(bytes)),
           HistoryKind.uninstall => (l10n.historyUninstallTitle(e.fileName), l10n.historyUninstallWhere(e.count ?? 0, bytes)),
-          HistoryKind.duplicates => (l10n.historyDuplicatesTitle(e.count ?? 0), l10n.historyDuplicatesWhere(abbreviateHome(e.sourcePath), bytes)),
+          HistoryKind.duplicates => (
+            l10n.historyDuplicatesTitle(e.count ?? 0),
+            e.resultPath == null
+                ? l10n.historyDuplicatesWhere(abbreviateHome(e.sourcePath), bytes)
+                : l10n.historyDuplicatesBackupWhere(abbreviateHome(e.sourcePath), bytes, abbreviateHome(e.resultPath!))
+          ),
           _ => (
               e.fileName,
               failed
@@ -115,7 +120,7 @@ class HistoryList extends StatelessWidget {
       return Tooltip(message: l10n.historyUninstallUndoHint, child: const Icon(Icons.info_outline_rounded, size: 18));
     }
     if (e.kind == HistoryKind.duplicates) {
-      return Tooltip(message: l10n.historyDuplicatesUndoHint, child: const Icon(Icons.info_outline_rounded, size: 18));
+      return Tooltip(message: e.resultPath == null ? l10n.historyDuplicatesUndoHint : l10n.historyDuplicatesBackupHint, child: const Icon(Icons.info_outline_rounded, size: 18));
     }
     if (e.undone) return Text(l10n.historyUndone, style: Theme.of(context).textTheme.bodySmall);
     if (e.canUndo) return TextButton(onPressed: () => onUndo(e), child: Text(l10n.historyUndo));

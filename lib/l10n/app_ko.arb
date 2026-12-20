@@ -654,5 +654,19 @@
   "dupTrashStopped": "휴지통 보내기를 멈췄습니다. 남은 {count}개는 선택된 채로 두었습니다.",
   "@dupTrashStopped": {"placeholders": {"count": {"type": "int"}}},
   "junkPermanentBadge": "영구 삭제",
-  "junkPermanentNote": "휴지통을 거치지 않아 복구할 수 없고, 용량이 바로 확보됩니다."
+  "junkPermanentNote": "휴지통을 거치지 않아 복구할 수 없고, 용량이 바로 확보됩니다.",
+  "dupBackup": "백업 폴더로 옮기고 삭제",
+  "dupBackupPick": "백업할 폴더 고르기",
+  "dupBackupInside": "찾은 폴더 안은 백업 폴더로 쓸 수 없습니다. 다른 폴더를 고르세요.",
+  "dupBackupConfirmTitle": "백업 폴더로 옮기고 삭제할까요?",
+  "dupBackupConfirmBody": "{count}개 파일({size})을 아래 폴더로 옮깁니다. 고른 폴더 이름과 하위 경로를 그대로 두어 어떤 파일이었는지 알 수 있습니다.\n\n원래 자리에서는 영구히 사라지며 휴지통에서 되돌릴 수 없습니다. 백업 폴더에만 남습니다. 묶음마다 하나 이상은 남깁니다.\n\n{dest}",
+  "@dupBackupConfirmBody": {"placeholders": {"count": {"type": "int"}, "size": {"type": "String"}, "dest": {"type": "String"}}},
+  "dupBackupConfirmAction": "옮기고 삭제",
+  "dupMovedBackup": "{size}를 백업 폴더로 옮겼습니다: {dest}",
+  "@dupMovedBackup": {"placeholders": {"size": {"type": "String"}, "dest": {"type": "String"}}},
+  "dupBackingUpProgress": "백업 폴더로 옮기는 중… {done} / {total}",
+  "@dupBackingUpProgress": {"placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}},
+  "historyDuplicatesBackupWhere": "백업 폴더로 이동 · {folder} · {size} · {dest}",
+  "@historyDuplicatesBackupWhere": {"placeholders": {"folder": {"type": "String"}, "size": {"type": "String"}, "dest": {"type": "String"}}},
+  "historyDuplicatesBackupHint": "중복 파일을 백업 폴더로 옮겼습니다. 원래 자리에서는 지워졌으니 되돌리려면 백업 폴더에서 직접 가져오세요."
 }

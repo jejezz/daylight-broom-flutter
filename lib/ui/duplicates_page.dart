@@ -31,7 +31,7 @@ String? firstDroppedFolder(Iterable<String> paths) {
 /// 중복 파일: 폴더 고르기(또는 끌어다 놓기) → 내용으로 비교 → 똑같은 파일 묶음 보기 → (고른 것을) 휴지통으로.
 /// 결과가 없을 때는 큰 놓기 영역과 그 아래 중복 파일 정리 기록을 보여 준다. 놓기는 페이지 어디에 해도 된다.
 class DuplicatesPage extends StatefulWidget {
-  const DuplicatesPage({super.key, required this.controller, required this.disk, this.service, this.pickFolder});
+  const DuplicatesPage({super.key, required this.controller, required this.disk, this.service, this.pickFolder, this.pickBackupFolder});
 
   final DuplicateController controller;
   final DiskInfo disk;
@@ -41,6 +41,9 @@ class DuplicatesPage extends StatefulWidget {
 
   /// 폴더 고르기 창. 테스트에서 바꿔 끼운다.
   final Future<String?> Function(String? initial)? pickFolder;
+
+  /// 백업 폴더 고르기 창. 테스트에서 바꿔 끼운다.
+  final Future<String?> Function(String? initial)? pickBackupFolder;
 
   @override
   State<DuplicatesPage> createState() => DuplicatesPageState();
@@ -94,7 +97,7 @@ class DuplicatesPageState extends State<DuplicatesPage> {
             const SizedBox(height: AppSpacing.lg),
             ..._notices(context),
             Expanded(child: _body(context)),
-            if (controller.groups.isNotEmpty) ...[const SizedBox(height: AppSpacing.lg), _Footer(controller: controller)],
+            if (controller.groups.isNotEmpty) ...[const SizedBox(height: AppSpacing.lg), _Footer(controller: controller, pickBackupFolder: widget.pickBackupFolder)],
           ]),
         ),
       ),
@@ -120,7 +123,10 @@ class DuplicatesPageState extends State<DuplicatesPage> {
       if (c.status == DuplicateStatus.failed) notice(Icons.error_outline_rounded, l10n.dupFailed('${c.error}'), color: error),
       if (c.status == DuplicateStatus.cancelled && c.groups.isNotEmpty) notice(Icons.pause_circle_outline_rounded, l10n.dupCancelled),
       if (c.failedCount > 0) notice(Icons.error_outline_rounded, l10n.dupTrashFailed(c.failedCount, c.failedReason ?? ''), color: error),
-      if (c.lastMoved != null) notice(Icons.check_circle_rounded, l10n.dupMoved(formatBytes(c.lastMoved!)), color: BroomAccent.mint),
+      if (c.lastMoved != null)
+        notice(Icons.check_circle_rounded,
+            c.lastBackupDir == null ? l10n.dupMoved(formatBytes(c.lastMoved!)) : l10n.dupMovedBackup(formatBytes(c.lastMoved!), abbreviateHome(c.lastBackupDir!)),
+            color: BroomAccent.mint),
       if (c.trashStopped) notice(Icons.pause_circle_outline_rounded, l10n.dupTrashStopped(c.selected.length)),
       if (c.unreadable > 0 && c.status == DuplicateStatus.done) notice(Icons.lock_outline_rounded, l10n.dupUnreadable(c.unreadable)),
     ];
@@ -497,9 +503,10 @@ class _FileRow extends StatelessWidget {
 }
 
 class _Footer extends StatelessWidget {
-  const _Footer({required this.controller});
+  const _Footer({required this.controller, this.pickBackupFolder});
 
   final DuplicateController controller;
+  final Future<String?> Function(String? initial)? pickBackupFolder;
 
   Future<void> _confirm(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
@@ -523,6 +530,39 @@ class _Footer extends StatelessWidget {
     if (ok == true) await c.trashSelected();
   }
 
+  /// 백업 폴더를 고르고, 확인을 받은 뒤 고른 파일을 거기로 옮긴다 (원래 자리에서는 영구 삭제).
+  Future<void> _backup(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final c = controller;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final dest = await (pickBackupFolder ?? ((i) => getDirectoryPath(initialDirectory: i, confirmButtonText: l10n.dupBackupPick)))(
+        c.folder == null ? null : expandPath(c.folder!));
+    if (dest == null || !context.mounted) return;
+    if (!c.canBackupTo(dest)) {
+      messenger
+        ?..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(l10n.dupBackupInside), duration: const Duration(seconds: 4)));
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.dupBackupConfirmTitle),
+        content: Text(l10n.dupBackupConfirmBody(c.selected.length, formatBytes(c.selectedBytes), abbreviateHome(dest))),
+        actions: [
+          TextButton(autofocus: true, onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: theme.colorScheme.error, foregroundColor: theme.colorScheme.onError),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.dupBackupConfirmAction),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await c.backupSelected(dest);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -536,7 +576,7 @@ class _Footer extends StatelessWidget {
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text(l10n.dupTrashingProgress(c.trashDone, c.trashTotal), style: theme.textTheme.titleSmall),
+              Text(c.backingUp ? l10n.dupBackingUpProgress(c.trashDone, c.trashTotal) : l10n.dupTrashingProgress(c.trashDone, c.trashTotal), style: theme.textTheme.titleSmall),
               const SizedBox(height: AppSpacing.sm),
               ClipRRect(
                 borderRadius: BorderRadius.circular(999),
@@ -569,6 +609,12 @@ class _Footer extends StatelessWidget {
             style: theme.textTheme.titleSmall,
           ),
         ),
+        GhostButton(
+          onPressed: c.trashing || c.selected.isEmpty ? null : () => _backup(context),
+          icon: Icons.drive_file_move_outline,
+          label: l10n.dupBackup,
+        ),
+        const SizedBox(width: AppSpacing.sm),
         GradientButton(
           onPressed: c.trashing || c.selected.isEmpty ? null : () => _confirm(context),
           icon: Icons.delete_outline_rounded,
