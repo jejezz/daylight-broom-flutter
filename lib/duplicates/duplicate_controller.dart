@@ -194,7 +194,20 @@ class DuplicateController extends ChangeNotifier {
   bool canBackupTo(String dest) {
     final root = folder;
     if (root == null) return true;
-    return !p.equals(dest, root) && !p.isWithin(root, dest);
+    // 같은 폴더라도 링크를 거치면 글자가 다르므로(`/tmp`와 `/private/tmp`) 실제 경로로 비교한다.
+    final realRoot = _realPath(root);
+    final realDest = _realPath(dest);
+    return !p.equals(realDest, realRoot) && !p.isWithin(realRoot, realDest);
+  }
+
+  /// 심볼릭 링크를 푼 경로. 아직 없는 폴더는 있는 부모까지만 푼다.
+  static String _realPath(String path) {
+    try {
+      return Directory(path).resolveSymbolicLinksSync();
+    } on FileSystemException {
+      final parent = p.dirname(path);
+      return parent == path ? path : p.join(_realPath(parent), p.basename(path));
+    }
   }
 
   /// 고른 파일을 [dest] 아래로 옮긴다. 원래 자리에서는 영구히 사라지고 백업 폴더에만 남는다.

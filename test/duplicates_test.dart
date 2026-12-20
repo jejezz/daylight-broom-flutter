@@ -217,6 +217,30 @@ void main() {
       expect(records.single.resultPath, dest);
     });
 
+    test('링크를 거친 경로로 골라도 찾은 폴더 안이면 백업 폴더로 쓸 수 없다', () async {
+      final base = Directory.systemTemp.createTempSync('daylight_broom_dup_link_');
+      addTearDown(() => base.deleteSync(recursive: true));
+      final top = p.join(base.path, 'photos');
+      Directory(p.join(top, 'sub')).createSync(recursive: true);
+      Directory(p.join(base.path, 'backup')).createSync();
+      final link = (Link(p.join(base.path, 'link'))..createSync(top)).path;
+
+      for (final (root, other) in [(top, link), (link, top)]) {
+        final fake = _FakeScan();
+        final c = DuplicateController(starter: fake.start, ops: SystemFileOps());
+        final scanning = c.scan(root);
+        await Future<void>.delayed(Duration.zero);
+        fake.done.complete(DuplicateScanResult(root: root, groups: [], scannedFiles: 0, unreadable: 0));
+        await scanning;
+
+        expect(c.canBackupTo(other), isFalse);
+        expect(c.canBackupTo(p.join(other, 'sub')), isFalse);
+        expect(c.canBackupTo(p.join(other, 'new', 'deep')), isFalse); // 아직 없는 폴더
+        expect(c.canBackupTo(p.join(base.path, 'backup')), isTrue);
+        expect(c.canBackupTo(p.join(base.path, 'photos2')), isTrue); // 이름만 비슷한 폴더
+      }
+    });
+
     test('FileOpsBatchTrasher 는 하나씩 보내고 실패도 결과로 알린다', () async {
       final ops = _Ops()..failOn.add('/b');
       final results = await FileOpsBatchTrasher(ops).trashAll(['/a', '/b', '/c']).toList();
