@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -98,6 +99,19 @@ void main() {
       File('${dir.path}/b.tar.gz').writeAsStringSync('x');
       expect(await uniquePath(dir.path, 'b.tar.gz'), p.join(dir.path, 'b (1).tar.gz'));
     });
+  });
+
+  test('휴지통 일괄 전송은 임시 폴더를 남기지 않는다', () async {
+    Set<String> temps() => {
+          for (final e in Directory.systemTemp.listSync())
+            if (p.basename(e.path).startsWith('daylight_broom_trash_')) e.path,
+        };
+    final before = temps();
+    // 없는 파일이라 결과는 실패지만 (다른 OS 에는 PowerShell 도 없다) 임시 폴더는 늘 만들어진다.
+    final missing = p.join(Directory.systemTemp.path, 'daylight_broom_no_such_file');
+    final results = await SystemBatchTrasher(ops: _FakeOps(), isWindows: true).trashAll([missing]).toList();
+    expect(results.single.ok, isFalse);
+    expect(temps().difference(before), isEmpty);
   });
 
   group('TidyEngine', () {
@@ -260,6 +274,94 @@ void main() {
       expect(results.single.planned.facts.name, 'late.txt');
       expect(File('$out/late.txt').existsSync(), isTrue);
       expect(File('${downloads.path}/late.txt').existsSync(), isFalse);
+    });
+
+    TidyEngine watching({FolderWatch? watch}) => TidyEngine(
+          ops: ops,
+          settle: const Duration(milliseconds: 300),
+          tick: const Duration(milliseconds: 100),
+          watch: watch,
+        );
+
+    /// 시작 직후의 첫 훑기가 지나가기를 기다린다: 그 뒤로는 폴더 변화 알림만이 엔진을 깨운다.
+    Future<void> firstScan() => Future<void>.delayed(const Duration(milliseconds: 1000));
+
+    test('감시: 하위 폴더를 포함하는 규칙은 하위 폴더에 생긴 파일도 알아챈다', () async {
+      final inner = Directory(p.join(downloads.path, 'inner'))..createSync();
+      final e = watching();
+      addTearDown(e.dispose);
+      await e.setRules([moveRule('r', ['txt'], '${root.path}/out').copyWith(includeSubfolders: true)]);
+      await e.start();
+      await firstScan();
+
+      final moved = e.results.first.timeout(const Duration(seconds: 8));
+      File(p.join(inner.path, 'late.txt')).writeAsStringSync('x');
+      expect((await moved).single.planned.facts.name, 'late.txt');
+    });
+
+    test('감시: 폴더가 지워졌다 다시 생기면 다시 감시한다', () async {
+      final e = watching();
+      addTearDown(e.dispose);
+      await e.setRules([moveRule('r', ['txt'], '${root.path}/out')]);
+      await e.start();
+      await firstScan();
+      downloads.deleteSync();
+      await firstScan();
+      downloads.createSync();
+      await firstScan();
+
+      final moved = e.results.first.timeout(const Duration(seconds: 8));
+      put('late.txt');
+      expect((await moved).single.planned.facts.name, 'late.txt');
+    });
+
+    test('감시: 오류로 끊기면 다시 걸고, 끊긴 사이의 변화도 처리한다', () async {
+      final opened = <({StreamController<FileSystemEvent> events, bool recursive})>[];
+      final e = watching(watch: (folder, {required recursive}) {
+        final c = StreamController<FileSystemEvent>();
+        opened.add((events: c, recursive: recursive));
+        return c.stream;
+      });
+      addTearDown(e.dispose);
+      final errors = <Object>[];
+      e.errors.listen(errors.add);
+      final rule = moveRule('r', ['txt'], '${root.path}/out');
+      await e.setRules([rule]);
+      await e.start();
+      await firstScan();
+      expect(opened.single.recursive, isFalse);
+
+      // 하위 폴더 옵션을 켜면 재귀로 다시 건다.
+      await e.setRules([rule.copyWith(includeSubfolders: true)]);
+      expect(opened, hasLength(2));
+      expect(opened.first.events.hasListener, isFalse);
+      expect(opened.last.recursive, isTrue);
+      await firstScan();
+
+      // Windows 에서 알림 버퍼가 넘쳤을 때처럼 오류를 내고 닫힌다. 알림 없이 생긴 파일도 다시 건 뒤 옮긴다.
+      final moved = e.results.first.timeout(const Duration(seconds: 8));
+      put('late.txt');
+      opened.last.events.addError(const FileSystemException('Directory watcher closed unexpectedly'));
+      unawaited(opened.last.events.close());
+      expect((await moved).single.planned.facts.name, 'late.txt');
+      expect(opened, hasLength(3));
+      expect(errors, isEmpty); // 바로 이어졌으니 알리지 않는다
+    });
+
+    test('감시: 다시 걸기가 계속 실패하면 한 번만 알리고 간격을 늘린다', () async {
+      var tries = 0;
+      final e = watching(watch: (folder, {required recursive}) {
+        tries++;
+        return Stream.error(const FileSystemException('denied'));
+      });
+      addTearDown(e.dispose);
+      final errors = <Object>[];
+      e.errors.listen(errors.add);
+      await e.setRules([moveRule('r', ['txt'], '${root.path}/out')]);
+      await e.start();
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      expect(errors, hasLength(1));
+      expect(tries, inInclusiveRange(2, 5)); // 틱마다 걸면 15번쯤
     });
 
     test('감시 폴더가 없으면 오류를 알리고 멈추지 않는다', () async {

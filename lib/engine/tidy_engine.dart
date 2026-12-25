@@ -13,6 +13,26 @@ import 'stability_tracker.dart';
 
 typedef _Signature = ({int size, DateTime modified});
 
+/// 폴더 하나의 변화를 알려 주는 쪽 (테스트에서 바꿔 끼운다).
+typedef FolderWatch = Stream<FileSystemEvent> Function(String folder, {required bool recursive});
+
+/// Linux 의 `Directory.watch`는 재귀 감시를 지원하지 않는다.
+final _canWatchRecursively = Platform.isMacOS || Platform.isWindows;
+
+/// 감시하는 폴더 하나의 상태. [sub]가 null 이면 끊겨 있어 다시 걸어야 한다.
+class _FolderWatcher {
+  _FolderWatcher({required this.recursive});
+
+  final bool recursive;
+  StreamSubscription<FileSystemEvent>? sub;
+
+  /// 마지막으로 변화 알림을 받은 뒤 이어서 끊긴 횟수.
+  int failures = 0;
+
+  /// 다시 걸기 전에 넘길 틱 수.
+  int waitTicks = 0;
+}
+
 /// 규칙에 걸린 파일 하나와 해야 할 일. 실행하기 전의 계획이라서 미리보기에도 쓴다.
 class PlannedAction {
   const PlannedAction({required this.rule, required this.path, required this.facts});
@@ -60,16 +80,19 @@ class TidyEngine {
     Map<String, String>? env,
     this.removeEmptyFolders = false,
     BatchTrasher? trasher,
+    FolderWatch? watch,
   })  : _ops = ops ?? SystemFileOps(env: env),
         // [ops]를 받았으면 (테스트) 휴지통도 그것으로 하나씩. 아니면 OS 기본 (Windows 는 한 번에 몰아서).
         _trasher = trasher ?? (ops != null ? FileOpsBatchTrasher(ops) : SystemBatchTrasher(ops: SystemFileOps(env: env))),
         _clock = clock ?? DateTime.now,
+        _watch = watch ?? ((folder, {required recursive}) => Directory(folder).watch(recursive: recursive)),
         _env = env,
         _stability = StabilityTracker(settle: settle);
 
   final FileOps _ops;
   final BatchTrasher _trasher;
   final DateTime Function() _clock;
+  final FolderWatch _watch;
   final Duration settle;
   final Duration tick;
 
@@ -84,7 +107,7 @@ class TidyEngine {
   /// 그대로인 동안만 건너뛴다 — 되돌린 파일을 규칙이 바로 다시 옮기거나 실패를
   /// 무한히 되풀이하는 일을 막는다.
   final Map<String, _Signature> _suppressed = {};
-  final Map<String, StreamSubscription<FileSystemEvent>> _watchers = {};
+  final Map<String, _FolderWatcher> _watchers = {};
   Timer? _timer;
   bool _dirty = false;
   bool _busy = false;
@@ -364,10 +387,11 @@ class TidyEngine {
   Future<void> stop() async {
     _timer?.cancel();
     _timer = null;
-    for (final w in _watchers.values) {
-      await w.cancel();
-    }
+    final watchers = _watchers.values.toList();
     _watchers.clear();
+    for (final w in watchers) {
+      await w.sub?.cancel();
+    }
   }
 
   Future<void> dispose() async {
@@ -376,28 +400,74 @@ class TidyEngine {
     await _errors.close();
   }
 
+  /// 감시 폴더를 규칙에 맞춘다. 하위 폴더를 포함하는 규칙이 하나라도 있으면 그 폴더는 재귀로 감시한다
+  /// (아니면 하위 폴더에 생긴 파일은 최상위에 다른 변화가 있을 때까지 정리되지 않는다).
   Future<void> _syncWatchers() async {
-    final wanted = {for (final r in _rules.where((r) => r.enabled)) _folderOf(r)};
-    for (final gone in _watchers.keys.where((f) => !wanted.contains(f)).toList()) {
-      await _watchers.remove(gone)!.cancel();
+    final wanted = <String, bool>{};
+    for (final r in _rules.where((r) => r.enabled)) {
+      final folder = _folderOf(r);
+      wanted[folder] = (wanted[folder] ?? false) || (r.includeSubfolders && _canWatchRecursively);
     }
-    for (final folder in wanted.where((f) => !_watchers.containsKey(f))) {
-      try {
-        _watchers[folder] = Directory(folder).watch().listen(
-          (_) => _dirty = true,
-          onError: (Object e) => _errors.add(e),
-        );
-      } on FileSystemException catch (e) {
-        _errors.add(e);
-      }
+    final gone = <_FolderWatcher>[];
+    _watchers.removeWhere((folder, w) {
+      if (wanted[folder] == w.recursive) return false;
+      gone.add(w);
+      return true;
+    });
+    for (final MapEntry(key: folder, value: recursive) in wanted.entries) {
+      _watchers.putIfAbsent(folder, () => _FolderWatcher(recursive: recursive));
     }
+    for (final w in gone) {
+      await w.sub?.cancel();
+    }
+    await _connectWatchers();
     _dirty = true;
   }
 
+  /// 연결되지 않은 감시를 건다: 처음 거는 것과, 도중에 끊긴 것. 폴더가 없으면 생길 때까지 기다린다
+  /// (없다는 오류는 [plan]이 알린다).
+  Future<void> _connectWatchers() async {
+    for (final MapEntry(key: folder, value: w) in _watchers.entries.toList()) {
+      if (w.sub != null) continue;
+      if (w.waitTicks > 0) {
+        w.waitTicks--;
+        continue;
+      }
+      if (!await Directory(folder).exists()) continue;
+      // 기다리는 사이 멈췄거나, 규칙이 바뀌었거나, 다른 쪽이 먼저 걸었다.
+      if (!isRunning || w.sub != null || !identical(_watchers[folder], w)) continue;
+      try {
+        w.sub = _watch(folder, recursive: w.recursive).listen(
+          (_) {
+            w.failures = 0;
+            _dirty = true;
+          },
+          onError: (Object e) => _onWatchLost(w, e),
+          onDone: () => _onWatchLost(w, null),
+          cancelOnError: true,
+        );
+      } on FileSystemException catch (e) {
+        _onWatchLost(w, e);
+      }
+      _dirty = true; // 끊겨 있던 동안의 변화는 알림이 오지 않았다
+    }
+  }
+
+  /// 감시가 끊겼다. Windows 는 변화가 한꺼번에 몰리면 알림 버퍼가 넘쳐 감시를 닫고, 감시하던 폴더가 지워져도 닫힌다.
+  /// 다음 틱에 다시 걸고, 거듭 실패하면 간격을 늘린다. 바로 이어지면 알릴 일이 아니므로 다시 걸기도 실패했을 때 한 번만 알린다.
+  void _onWatchLost(_FolderWatcher w, Object? error) {
+    w.sub = null;
+    w.failures++;
+    w.waitTicks = w.failures == 1 ? 0 : 1 << (w.failures - 1).clamp(1, 5);
+    if (w.failures == 2 && error != null && !_errors.isClosed) _errors.add(error);
+  }
+
   Future<void> _onTick() async {
-    if (!_dirty || _busy) return;
+    if (_busy) return;
     _busy = true;
     try {
+      await _connectWatchers();
+      if (!_dirty || !isRunning) return;
       _dirty = false;
       final plan = await this.plan(requireStable: true);
       final done = await apply(plan.actions);
