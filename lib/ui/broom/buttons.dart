@@ -24,20 +24,26 @@ class GradientButton extends StatefulWidget {
 }
 
 class _GradientButtonState extends State<GradientButton> {
-  bool _hover = false, _down = false;
+  bool _hover = false, _down = false, _focus = false;
+
+  @override
+  void didUpdateWidget(GradientButton old) {
+    super.didUpdateWidget(old);
+    if (widget.onPressed == null) _down = false; // 누른 채로 꺼지면 떼는 알림이 오지 않는다
+  }
 
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null;
     final b = context.broom;
-    return MouseRegion(
-      cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
+    return _Pressable(
+      onPressed: widget.onPressed,
+      onHover: (v) => setState(() => _hover = v),
+      onFocus: (v) => setState(() => _focus = v),
       child: GestureDetector(
         onTapDown: enabled ? (_) => setState(() => _down = true) : null,
         onTapUp: enabled ? (_) => setState(() => _down = false) : null,
-        onTapCancel: () => setState(() => _down = false),
+        onTapCancel: enabled ? () => setState(() => _down = false) : null,
         onTap: widget.onPressed,
         child: AnimatedScale(
           scale: _down ? 0.96 : (_hover && enabled ? 1.03 : 1),
@@ -54,6 +60,7 @@ class _GradientButtonState extends State<GradientButton> {
                     ? b.glow(widget.gradient.colors.first, blur: _hover ? 30 : 18, alpha: _hover ? 0.6 : 0.4)
                     : null,
               ),
+              foregroundDecoration: _focus && enabled ? _focusRing(Colors.white) : null,
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 if (widget.icon != null) ...[
                   Icon(widget.icon, size: widget.large ? 16 : 14, color: Colors.white),
@@ -89,17 +96,17 @@ class GhostButton extends StatefulWidget {
 }
 
 class _GhostButtonState extends State<GhostButton> {
-  bool _hover = false;
+  bool _hover = false, _focus = false;
 
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null;
     final b = context.broom;
     final fg = Theme.of(context).colorScheme.onSurface;
-    return MouseRegion(
-      cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
+    return _Pressable(
+      onPressed: widget.onPressed,
+      onHover: (v) => setState(() => _hover = v),
+      onFocus: (v) => setState(() => _focus = v),
       child: GestureDetector(
         onTap: widget.onPressed,
         child: AnimatedContainer(
@@ -110,6 +117,7 @@ class _GhostButtonState extends State<GhostButton> {
             borderRadius: BorderRadius.circular(999),
             border: Border.all(color: _hover && enabled ? b.borderStrong : b.border),
           ),
+          foregroundDecoration: _focus && enabled ? _focusRing(BroomAccent.violet) : null,
           child: Opacity(
             opacity: enabled ? 1 : 0.4,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -118,6 +126,39 @@ class _GhostButtonState extends State<GhostButton> {
             ]),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 키보드 초점 윤곽. 앞쪽 장식(foregroundDecoration)으로 그려 단추 크기를 바꾸지 않는다.
+BoxDecoration _focusRing(Color color) =>
+    BoxDecoration(borderRadius: BorderRadius.circular(999), border: Border.all(color: color, width: 2));
+
+/// 직접 그린 단추를 화면 낭독기에 단추로 알리고, Tab 으로 초점을 받아 Enter·Space 로 누를 수 있게 한다.
+/// (GestureDetector 만으로는 글자로만 읽히고 키보드로 닿지 않는다.)
+class _Pressable extends StatelessWidget {
+  const _Pressable({required this.onPressed, required this.onHover, required this.onFocus, required this.child});
+
+  final VoidCallback? onPressed;
+  final ValueChanged<bool> onHover;
+  final ValueChanged<bool> onFocus;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: enabled,
+      child: FocusableActionDetector(
+        enabled: enabled,
+        mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+        onShowHoverHighlight: onHover,
+        onShowFocusHighlight: onFocus,
+        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => onPressed?.call())},
+        child: child,
       ),
     );
   }
