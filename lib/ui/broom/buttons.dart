@@ -36,7 +36,7 @@ class _GradientButtonState extends State<GradientButton> {
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null;
     final b = context.broom;
-    return _Pressable(
+    return BroomPressable(
       onPressed: widget.onPressed,
       onHover: (v) => setState(() => _hover = v),
       onFocus: (v) => setState(() => _focus = v),
@@ -60,7 +60,7 @@ class _GradientButtonState extends State<GradientButton> {
                     ? b.glow(widget.gradient.colors.first, blur: _hover ? 30 : 18, alpha: _hover ? 0.6 : 0.4)
                     : null,
               ),
-              foregroundDecoration: _focus && enabled ? _focusRing(Colors.white) : null,
+              foregroundDecoration: _focus && enabled ? broomFocusRing(Colors.white) : null,
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 if (widget.icon != null) ...[
                   Icon(widget.icon, size: widget.large ? 16 : 14, color: Colors.white),
@@ -103,7 +103,7 @@ class _GhostButtonState extends State<GhostButton> {
     final enabled = widget.onPressed != null;
     final b = context.broom;
     final fg = Theme.of(context).colorScheme.onSurface;
-    return _Pressable(
+    return BroomPressable(
       onPressed: widget.onPressed,
       onHover: (v) => setState(() => _hover = v),
       onFocus: (v) => setState(() => _focus = v),
@@ -117,7 +117,7 @@ class _GhostButtonState extends State<GhostButton> {
             borderRadius: BorderRadius.circular(999),
             border: Border.all(color: _hover && enabled ? b.borderStrong : b.border),
           ),
-          foregroundDecoration: _focus && enabled ? _focusRing(BroomAccent.violet) : null,
+          foregroundDecoration: _focus && enabled ? broomFocusRing(BroomAccent.violet) : null,
           child: Opacity(
             opacity: enabled ? 1 : 0.4,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -132,18 +132,26 @@ class _GhostButtonState extends State<GhostButton> {
 }
 
 /// 키보드 초점 윤곽. 앞쪽 장식(foregroundDecoration)으로 그려 단추 크기를 바꾸지 않는다.
-BoxDecoration _focusRing(Color color) =>
-    BoxDecoration(borderRadius: BorderRadius.circular(999), border: Border.all(color: color, width: 2));
+BoxDecoration broomFocusRing(Color color, {double radius = 999}) =>
+    BoxDecoration(borderRadius: BorderRadius.circular(radius), border: Border.all(color: color, width: 2));
 
 /// 직접 그린 단추를 화면 낭독기에 단추로 알리고, Tab 으로 초점을 받아 Enter·Space 로 누를 수 있게 한다.
-/// (GestureDetector 만으로는 글자로만 읽히고 키보드로 닿지 않는다.)
-class _Pressable extends StatelessWidget {
-  const _Pressable({required this.onPressed, required this.onHover, required this.onFocus, required this.child});
+/// (GestureDetector 만으로는 글자로만 읽히고 키보드로 닿지 않는다.) 여럿 중 하나를 고르는 단추는 [selected]도 알린다.
+class BroomPressable extends StatelessWidget {
+  const BroomPressable({
+    super.key,
+    required this.onPressed,
+    required this.onHover,
+    required this.onFocus,
+    required this.child,
+    this.selected,
+  });
 
   final VoidCallback? onPressed;
   final ValueChanged<bool> onHover;
   final ValueChanged<bool> onFocus;
   final Widget child;
+  final bool? selected;
 
   @override
   Widget build(BuildContext context) {
@@ -152,6 +160,7 @@ class _Pressable extends StatelessWidget {
       container: true,
       button: true,
       enabled: enabled,
+      selected: selected,
       child: FocusableActionDetector(
         enabled: enabled,
         mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
@@ -243,7 +252,7 @@ class SelectChip extends StatefulWidget {
 
 class _SelectChipState extends State<SelectChip> {
   static const _anim = Duration(milliseconds: 140);
-  bool _hover = false, _down = false;
+  bool _hover = false, _down = false, _focus = false;
 
   @override
   Widget build(BuildContext context) {
@@ -267,44 +276,42 @@ class _SelectChipState extends State<SelectChip> {
       background = b.glassBottom;
       borderColor = b.border;
     }
-    return Semantics(
-      button: true,
+    return BroomPressable(
+      onPressed: widget.onSelected,
+      onHover: (v) => setState(() => _hover = v),
+      onFocus: (v) => setState(() => _focus = v),
       selected: sel,
-      child: MouseRegion(
-        cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
-        child: GestureDetector(
-          onTapDown: enabled ? (_) => setState(() => _down = true) : null,
-          onTapUp: enabled ? (_) => setState(() => _down = false) : null,
-          onTapCancel: () => setState(() => _down = false),
-          onTap: widget.onSelected,
-          child: AnimatedScale(
-            scale: _down ? 0.96 : (hover ? 1.05 : 1),
+      child: GestureDetector(
+        onTapDown: enabled ? (_) => setState(() => _down = true) : null,
+        onTapUp: enabled ? (_) => setState(() => _down = false) : null,
+        onTapCancel: () => setState(() => _down = false),
+        onTap: widget.onSelected,
+        child: AnimatedScale(
+          scale: _down ? 0.96 : (hover ? 1.05 : 1),
+          duration: _anim,
+          curve: Curves.easeOut,
+          child: AnimatedContainer(
             duration: _anim,
             curve: Curves.easeOut,
-            child: AnimatedContainer(
-              duration: _anim,
-              curve: Curves.easeOut,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-              decoration: BoxDecoration(
-                gradient: sel ? BroomAccent.accent : null,
-                color: sel ? null : background,
-                borderRadius: BorderRadius.circular(999),
-                // 두께는 늘 1.5 로 둔다 — 호버 때 두께가 바뀌면 글자가 밀린다.
-                border: Border.all(color: borderColor, width: 1.5),
-                boxShadow: sel
-                    ? b.glow(BroomAccent.violet, blur: hover ? 28 : 12, alpha: hover ? 0.75 : 0.4)
-                    : (hover ? b.glow(BroomAccent.violet, blur: 18, alpha: 0.5) : null),
-              ),
-              child: Opacity(
-                opacity: enabled ? 1 : 0.4,
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (sel) ...[Icon(Icons.check_rounded, size: 14, color: fg), const SizedBox(width: 6)],
-                  // 굵기는 바꾸지 않는다 — 글자 폭이 바뀌면 옆 칩이 밀린다.
-                  Text(widget.label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: fg)),
-                ]),
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            decoration: BoxDecoration(
+              gradient: sel ? BroomAccent.accent : null,
+              color: sel ? null : background,
+              borderRadius: BorderRadius.circular(999),
+              // 두께는 늘 1.5 로 둔다 — 호버 때 두께가 바뀌면 글자가 밀린다.
+              border: Border.all(color: borderColor, width: 1.5),
+              boxShadow: sel
+                  ? b.glow(BroomAccent.violet, blur: hover ? 28 : 12, alpha: hover ? 0.75 : 0.4)
+                  : (hover ? b.glow(BroomAccent.violet, blur: 18, alpha: 0.5) : null),
+            ),
+            foregroundDecoration: _focus && enabled ? broomFocusRing(sel ? Colors.white : BroomAccent.violet) : null,
+            child: Opacity(
+              opacity: enabled ? 1 : 0.4,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (sel) ...[Icon(Icons.check_rounded, size: 14, color: fg), const SizedBox(width: 6)],
+                // 굵기는 바꾸지 않는다 — 글자 폭이 바뀌면 옆 칩이 밀린다.
+                Text(widget.label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: fg)),
+              ]),
             ),
           ),
         ),

@@ -62,4 +62,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(pressed, ['a', 'b', 'a', 'b']);
   });
+
+  testWidgets('고르기 칩은 고른 상태를 알리고, Tab 으로 옮겨 가 Enter·Space 로 고르며, 크기는 그대로다', (tester) async {
+    final handle = tester.ensureSemantics();
+    final picked = <String>[];
+    await tester.pumpWidget(host([
+      SelectChip(label: 'C:', selected: true, onSelected: () => picked.add('C')),
+      const SelectChip(label: 'off', selected: false, onSelected: null),
+      SelectChip(label: 'D:', selected: false, onSelected: () => picked.add('D')),
+    ]));
+    Matcher chip(String label, {required bool selected}) => matchesSemantics(
+          label: label,
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          isFocusable: true,
+          hasSelectedState: true,
+          isSelected: selected,
+          hasTapAction: true,
+          hasFocusAction: true,
+        );
+    expect(tester.getSemantics(find.byType(SelectChip).first), chip('C:', selected: true));
+    expect(tester.getSemantics(find.byType(SelectChip).last), chip('D:', selected: false));
+    final size = tester.getSize(find.byType(SelectChip).first);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(SelectChip).first), size);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab); // 꺼진 칩은 건너뛴다
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    expect(picked, ['C', 'D']);
+
+    await tester.tap(find.text('D:'));
+    await tester.pumpAndSettle();
+    expect(picked, ['C', 'D', 'D']);
+    handle.dispose();
+  });
 }

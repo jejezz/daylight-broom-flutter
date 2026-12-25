@@ -239,24 +239,23 @@ class _ActionCard extends StatefulWidget {
 }
 
 class _ActionCardState extends State<_ActionCard> {
-  bool _hover = false;
+  bool _hover = false, _focus = false;
 
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null;
     final theme = Theme.of(context);
-    return Semantics(
-      button: true,
-      label: widget.title,
-      child: MouseRegion(
-        cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: AnimatedScale(
-            scale: _hover && enabled ? 1.02 : 1,
-            duration: const Duration(milliseconds: 150),
+    return BroomPressable(
+      onPressed: widget.onTap,
+      onHover: (v) => setState(() => _hover = v),
+      onFocus: (v) => setState(() => _focus = v),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: _hover && enabled ? 1.02 : 1,
+          duration: const Duration(milliseconds: 150),
+          child: Container(
+            foregroundDecoration: _focus && enabled ? broomFocusRing(BroomAccent.violet, radius: 16) : null,
             child: GlassCard(
               glowColor: _hover && enabled ? widget.gradient.colors.first : null,
               child: Row(children: [

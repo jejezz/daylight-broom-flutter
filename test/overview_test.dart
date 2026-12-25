@@ -227,6 +227,40 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     });
 
+    testWidgets('디스크 칩과 카드를 Tab 으로 옮겨 가 Enter 로 누른다', (tester) async {
+      tester.view.physicalSize = const Size(960, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final handle = tester.ensureSemantics();
+      var went = 0;
+      final disk = DiskController(_FakeDisk(vol: const [
+        DiskVolume(name: 'C:', path: r'C:', isSystem: true, total: 100, free: 50),
+        DiskVolume(name: 'D:', path: r'D:', isSystem: false, total: 100, free: 50),
+      ]));
+      await tester.runAsync(disk.refresh);
+      await tester.pumpWidget(host(disk, onGoToJunk: () => went++));
+      await tester.pump(const Duration(seconds: 2));
+      // 새로 고침 → C: → D: → 정크 카드
+      Future<void> tab(int n) async {
+        for (var i = 0; i < n; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pump(const Duration(milliseconds: 200));
+        }
+      }
+
+      await tab(3);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(disk.volume?.name, 'D:');
+      await tab(1);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(went, 1);
+      // 제목은 한 번만 읽힌다.
+      expect('Junk cleanup'.allMatches(tester.getSemantics(find.text('Junk cleanup')).label).length, 1);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      handle.dispose();
+    });
+
     testWidgets('FDA 안내는 단계를 넘기고 권한이 생기면 마지막 단계로 간다', (tester) async {
       tester.view.physicalSize = const Size(960, 640);
       tester.view.devicePixelRatio = 1;
