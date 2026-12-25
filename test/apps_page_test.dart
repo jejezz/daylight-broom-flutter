@@ -6,6 +6,7 @@ import 'package:daylight_broom/cleaner/folder_sizer.dart';
 import 'package:daylight_broom/l10n/app_localizations.dart';
 import 'package:daylight_broom/theme/app_theme.dart';
 import 'package:daylight_broom/ui/apps_page.dart';
+import 'package:daylight_broom/ui/broom/buttons.dart';
 import 'package:daylight_broom/uninstaller/app_scanner.dart';
 import 'package:daylight_broom/uninstaller/app_trasher.dart';
 import 'package:daylight_broom/uninstaller/apps_controller.dart';
@@ -110,6 +111,25 @@ void main() {
       expect(find.text('Leftovers in ~/Library · 2'), findsOneWidget);
       expect(find.text('NAME MATCH'), findsOneWidget);
       expect(find.text('5.7 KB to remove'), findsOneWidget); // 앱 + 번들 id 로 찾은 것만
+
+      // 이름으로 찾은 남은 파일을 키보드로 골랐다가 다시 뺀다.
+      final byName = find.byWidgetPredicate((w) => w is BroomCheckbox && w.label == 'Spotify');
+      bool onByName() {
+        final focused = FocusManager.instance.primaryFocus?.context;
+        return find.descendant(of: byName, matching: find.byElementPredicate((e) => e == focused)).evaluate().isNotEmpty;
+      }
+
+      for (var i = 0; i < 20 && !onByName(); i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(onByName(), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(controller.selectedLeftovers.length, 2);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(controller.selectedLeftovers.length, 1);
 
       await tester.tap(find.text('Uninstall'));
       await tester.pumpAndSettle();

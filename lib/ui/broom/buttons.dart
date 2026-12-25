@@ -137,6 +137,7 @@ BoxDecoration broomFocusRing(Color color, {double radius = 999}) =>
 
 /// 직접 그린 단추를 화면 낭독기에 단추로 알리고, Tab 으로 초점을 받아 Enter·Space 로 누를 수 있게 한다.
 /// (GestureDetector 만으로는 글자로만 읽히고 키보드로 닿지 않는다.) 여럿 중 하나를 고르는 단추는 [selected]도 알린다.
+/// [checked]를 주면 단추가 아니라 체크박스로 알린다 ([mixed]는 일부 선택). 글자가 없는 것은 [label]로 이름을 준다.
 class BroomPressable extends StatelessWidget {
   const BroomPressable({
     super.key,
@@ -145,6 +146,9 @@ class BroomPressable extends StatelessWidget {
     required this.onFocus,
     required this.child,
     this.selected,
+    this.checked,
+    this.mixed,
+    this.label,
   });
 
   final VoidCallback? onPressed;
@@ -152,15 +156,21 @@ class BroomPressable extends StatelessWidget {
   final ValueChanged<bool> onFocus;
   final Widget child;
   final bool? selected;
+  final bool? checked;
+  final bool? mixed;
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
     return Semantics(
       container: true,
-      button: true,
+      button: checked == null,
       enabled: enabled,
       selected: selected,
+      checked: checked,
+      mixed: mixed,
+      label: label,
       child: FocusableActionDetector(
         enabled: enabled,
         mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
@@ -173,25 +183,42 @@ class BroomPressable extends StatelessWidget {
   }
 }
 
-/// 그라디언트 체크박스. [value]가 null이면 일부 선택.
-class BroomCheckbox extends StatelessWidget {
-  const BroomCheckbox({super.key, required this.value, required this.onChanged});
+/// 그라디언트 체크박스. [value]가 null이면 일부 선택, [onChanged]가 null이면 꺼진 것(마우스와 키보드 모두).
+/// [label]은 화면에 보이지 않고 화면 낭독기가 무엇의 체크박스인지 읽는 이름이다.
+class BroomCheckbox extends StatefulWidget {
+  const BroomCheckbox({super.key, required this.label, required this.value, required this.onChanged});
 
+  final String label;
   final bool? value;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  State<BroomCheckbox> createState() => _BroomCheckboxState();
+}
+
+class _BroomCheckboxState extends State<BroomCheckbox> {
+  bool _focus = false;
 
   @override
   Widget build(BuildContext context) {
+    final value = widget.value;
     final on = value != false;
     final b = context.broom;
-    return Semantics(
+    final onChanged = widget.onChanged;
+    final toggle = onChanged == null ? null : () => onChanged(value != true);
+    return BroomPressable(
+      onPressed: toggle,
+      onHover: (_) {},
+      onFocus: (v) => setState(() => _focus = v),
+      label: widget.label,
       checked: value == true,
+      mixed: value == null,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => onChanged(value != true),
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: AnimatedContainer(
+        onTap: toggle,
+        // 상자가 작아 윤곽선을 안에 그리면 묻힌다: 자리를 차지하지 않게 바깥에 두른다.
+        child: Stack(clipBehavior: Clip.none, children: [
+          AnimatedContainer(
             duration: const Duration(milliseconds: 150),
             width: 18,
             height: 18,
@@ -209,7 +236,15 @@ class BroomCheckbox extends StatelessWidget {
                   )
                 : null,
           ),
-        ),
+          if (_focus && toggle != null)
+            Positioned.fill(
+              left: -4,
+              top: -4,
+              right: -4,
+              bottom: -4,
+              child: IgnorePointer(child: DecoratedBox(decoration: broomFocusRing(BroomAccent.violet, radius: 10))),
+            ),
+        ]),
       ),
     );
   }

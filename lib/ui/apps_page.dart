@@ -352,7 +352,7 @@ class _Row extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.sm, AppSpacing.md),
       child: Row(children: [
-        BroomCheckbox(value: checked, onChanged: onChanged),
+        BroomCheckbox(label: title, value: checked, onChanged: onChanged),
         const SizedBox(width: AppSpacing.md),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

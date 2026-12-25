@@ -100,4 +100,44 @@ void main() {
     expect(picked, ['C', 'D', 'D']);
     handle.dispose();
   });
+
+  testWidgets('체크박스는 이름과 상태를 알리고, Tab·Enter·Space 로 바꾸며, 꺼진 것은 마우스로도 키보드로도 바뀌지 않는다', (tester) async {
+    final handle = tester.ensureSemantics();
+    final changes = <String>[];
+    await tester.pumpWidget(host([
+      BroomCheckbox(label: '켬', value: true, onChanged: (v) => changes.add('켬 $v')),
+      BroomCheckbox(label: '꺼짐', value: false, onChanged: null),
+      BroomCheckbox(label: '일부', value: null, onChanged: (v) => changes.add('일부 $v')),
+      BroomCheckbox(label: '끔', value: false, onChanged: (v) => changes.add('끔 $v')),
+    ]));
+    Matcher box(String label, {bool checked = false, bool mixed = false}) => matchesSemantics(
+          label: label,
+          hasCheckedState: true,
+          isChecked: checked,
+          isCheckStateMixed: mixed,
+          hasEnabledState: true,
+          isEnabled: true,
+          isFocusable: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+        );
+    final boxes = find.byType(BroomCheckbox);
+    expect(tester.getSemantics(boxes.at(0)), box('켬', checked: true));
+    expect(tester.getSemantics(boxes.at(1)), matchesSemantics(label: '꺼짐', hasCheckedState: true, hasEnabledState: true));
+    expect(tester.getSemantics(boxes.at(2)), box('일부', mixed: true));
+    expect(tester.getSemantics(boxes.at(3)), box('끔'));
+
+    for (final key in [LogicalKeyboardKey.space, LogicalKeyboardKey.enter, LogicalKeyboardKey.space]) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(key);
+    }
+    expect(changes, ['켬 false', '일부 true', '끔 true']);
+    expect(tester.getSize(boxes.at(3)), const Size(18, 18)); // 초점이 있어도 자리는 그대로
+
+    await tester.tap(boxes.at(1));
+    await tester.tap(boxes.at(3));
+    expect(changes, ['켬 false', '일부 true', '끔 true', '끔 true']);
+    handle.dispose();
+  });
 }
