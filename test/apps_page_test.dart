@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show Tristate;
 
 import 'package:daylight_broom/cleaner/disk_info.dart';
 import 'package:daylight_broom/cleaner/folder_sizer.dart';
@@ -9,7 +10,9 @@ import 'package:daylight_broom/uninstaller/app_scanner.dart';
 import 'package:daylight_broom/uninstaller/app_trasher.dart';
 import 'package:daylight_broom/uninstaller/apps_controller.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
 class _WalkSizer implements FolderSizer {
   @override
@@ -23,6 +26,15 @@ class _Reader implements AppInfoReader {
   @override
   Future<({String? bundleId, String? name, String? version})?> read(String appPath) async =>
       (bundleId: 'com.spotify.client', name: 'Spotify', version: '1.2');
+}
+
+/// 앱마다 파일 이름을 이름으로 쓴다 (목록에 여럿이 필요할 때).
+class _NameReader implements AppInfoReader {
+  @override
+  Future<({String? bundleId, String? name, String? version})?> read(String appPath) async {
+    final name = p.basenameWithoutExtension(appPath);
+    return (bundleId: 'test.$name', name: name, version: '1');
+  }
 }
 
 class _Trash implements AppTrasher {
@@ -120,4 +132,75 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('앱 목록을 Tab 으로 옮겨 가 Enter·Space 로 고르고, 목록을 다 돈 뒤 상세로 간다', (tester) async {
+    tester.view.physicalSize = const Size(960, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final handle = tester.ensureSemantics();
+    const count = 30; // 한 화면에 다 들어가지 않는다
+    final names = [for (var i = 0; i < count; i++) 'App${'$i'.padLeft(2, '0')}'];
+    for (final n in names) {
+      File('${home.path}/Many/$n.app/x')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(List.filled(100, 1));
+    }
+    final many = AppsController(
+      scanner: AppScanner(
+          reader: _NameReader(), sizer: _WalkSizer(), env: {'HOME': home.path}, appDirsOverride: ['${home.path}/Many']),
+      trasher: trash,
+    );
+    addTearDown(many.dispose);
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.dark(),
+      locale: const Locale('en'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: AppsPage(controller: many, disk: DiskInfo(isMac: false, isWindows: false))),
+    ));
+    Future<void> settle(bool Function() done) async {
+      for (var i = 0; i < 40 && !done(); i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tab([int n = 1]) async {
+      for (var i = 0; i < n; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+      }
+    }
+
+    bool focused(String text) => tester.getSemantics(find.text(text)).flagsCollection.isFocused == Tristate.isTrue;
+
+    await settle(() => many.loaded);
+    final order = [for (final a in many.apps) a.name];
+    expect(order.length, count);
+
+    await tab(3); // 새로 고침 → 찾기 → 첫 앱
+    final label = tester.getSemantics(find.text(order[0])).label;
+    expect(order[0].allMatches(label).length, 1); // 이름은 한 번만 읽힌다
+    expect(focused(order[0]), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settle(() => many.selected != null && !many.findingLeftovers);
+    expect(many.selected?.name, order[0]);
+
+    await tab();
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await settle(() => many.selected?.name == order[1] && !many.findingLeftovers);
+    expect(many.selected?.name, order[1]);
+
+    // 상세가 열려 있어도 목록 끝까지 차례로 가고, 화면 밖의 줄은 스크롤되어 보인다.
+    for (var i = 2; i < count; i++) {
+      await tab();
+      expect(focused(order[i]), isTrue, reason: order[i]);
+    }
+    final list = tester.getRect(find.byType(ListView).first);
+    expect(tester.getRect(find.text(order.last)).bottom, lessThanOrEqualTo(list.bottom));
+    await tab();
+    expect(FocusManager.instance.primaryFocus!.rect.left, greaterThan(260));
+    handle.dispose();
+  });
 }
