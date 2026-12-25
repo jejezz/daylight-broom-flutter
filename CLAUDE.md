@@ -27,3 +27,23 @@ Stevedore(규칙 정리)와 MacBroom(정크·앱 제거·디스크 링·UI)을 �
 
 - 중복 파일의 "백업 폴더로 옮기고 삭제"(`DuplicateController.backupSelected`, 고른 폴더 이름·하위 경로를 백업 폴더 아래에 그대로 두고 원래 자리에서는 영구 삭제)는 UI·번역까지 넣어 staging에 올렸다.
   이 PC에서 `flutter analyze`(경고·오류 없음)와 `flutter test`(전부 통과)는 돌렸다. 다른 PC에서 `flutter analyze`·`flutter test`를 다시 돌리고, 실제 화면에서 백업 폴더 고르기·확인 창·이력 문구를 눈으로 확인한다. 이 항목은 확인 뒤 지운다.
+
+## TODO: Windows에서 할 일 (2026-12-25)
+
+끝낸 항목은 지운다. 고칠 것이 나오면 worktree 브랜치에서 고쳐 `staging`에 병합한다.
+
+확인 (PR #49, macOS에서는 자동 테스트와 화면 확인을 마쳤다):
+
+- [ ] `flutter analyze`와 `flutter test`를 돌린다 (macOS에서 242개 통과).
+- [ ] 중복 파일: 드라이브 루트(`E:\` 등)를 검사하고 다른 드라이브의 폴더로 백업하면 `백업 폴더\E\…` 아래로 옮겨진다. 시험용 파일로 한다(원래 자리에서는 사라진다).
+- [ ] 휴지통으로 보낸 뒤와 보내는 중에 정지한 뒤, `%TEMP%`에 `daylight_broom_trash_` 폴더가 새로 남지 않는다.
+- [ ] 자동 정리: "하위 폴더 포함" 규칙을 켜고 하위 폴더에 새 파일을 넣으면 정리된다.
+- [ ] 자동 정리: 감시 폴더에 파일 수천 개를 한꺼번에 풀어도 계속 동작한다(알림 버퍼가 넘쳐 감시가 끊기면 다시 건다, `TidyEngine._connectWatchers`).
+- [ ] 단추: Tab 초점 윤곽선과 Enter·Space, 내레이터가 단추로 읽는지 본다.
+
+구현 (PR #49 릴리스 뒤에 시작한다. 참고 구현은 포크 `sglee-dev/daylight-broom`의 커밋 `5c703f5`):
+
+- [ ] 디스크 분석이 잠긴 파일(`pagefile.sys` 등)을 합계에서 빼는 문제: 폴더 열거 API(`FindFirstFileExW`)가 주는 크기를 쓰고 여러 isolate로 나눠 읽는다. 실패하면 지금 방식으로 다시 훑는다.
+- [ ] 위와 **함께** `pagefile.sys`·`hiberfil.sys`·`swapfile.sys`를 `isProtectedPath`에 넣고, "가장 큰 파일" 행도 이 함수를 확인해 삭제 단추를 숨긴다. 따로 넣으면 이 파일들에 삭제 단추가 생긴다.
+- [ ] (선택) 정크 스캔의 폴더 크기 계산에도 같은 API를 쓴다.
+- [ ] (보류) 중복 파일 해시 병렬화: 참고 구현은 작업 isolate가 죽으면 남은 파일을 "읽지 못함"으로 처리하고 정상 완료로 끝낸다. 이를 고치고, macOS에도 적용되는 코드이므로 macOS와 HDD에서도 잰 뒤 정한다.
