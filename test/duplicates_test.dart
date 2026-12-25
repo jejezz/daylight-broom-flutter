@@ -217,6 +217,20 @@ void main() {
       expect(records.single.resultPath, dest);
     });
 
+    test('드라이브 루트를 골라도 백업 폴더 안으로 옮긴다', () {
+      String name(String root, p.Context ctx) => DuplicateController.backupFolderName(root, context: ctx);
+      expect(name(r'E:\', p.windows), 'E');
+      expect(name('E:', p.windows), 'E');
+      expect(name(r'\\nas\pics', p.windows), 'nas_pics');
+      expect(name(r'C:\Users\me\Photos', p.windows), 'Photos');
+      expect(name('/', p.posix), '');
+      expect(name('/Users/me/a:', p.posix), 'a:'); // 루트가 아니면 이름 그대로
+      for (final root in [r'E:\', 'E:', r'\\nas\pics']) {
+        final to = p.windows.join(r'D:\backup', name(root, p.windows), 'sub');
+        expect(p.windows.isWithin(r'D:\backup', to), isTrue, reason: to);
+      }
+    });
+
     test('링크를 거친 경로로 골라도 찾은 폴더 안이면 백업 폴더로 쓸 수 없다', () async {
       final base = Directory.systemTemp.createTempSync('daylight_broom_dup_link_');
       addTearDown(() => base.deleteSync(recursive: true));
