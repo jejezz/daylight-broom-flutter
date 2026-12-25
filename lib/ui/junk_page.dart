@@ -245,7 +245,7 @@ class _TargetBlock extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          BroomCheckbox(value: all, onChanged: (on) => controller.toggleTarget(target, on)),
+          BroomCheckbox(label: labels.title, value: all, onChanged: (on) => controller.toggleTarget(target, on)),
           const SizedBox(width: AppSpacing.md),
           Flexible(child: Text(labels.title, style: theme.textTheme.titleSmall, overflow: TextOverflow.ellipsis)),
           const SizedBox(width: AppSpacing.sm),
@@ -263,7 +263,10 @@ class _TargetBlock extends StatelessWidget {
               padding: const EdgeInsets.only(left: 30, top: AppSpacing.sm),
               child: Row(children: [
                 BroomCheckbox(
-                    value: controller.selected.contains(i.path), onChanged: (on) => controller.toggle(i.path, on)),
+                  label: i.name,
+                  value: controller.selected.contains(i.path),
+                  onChanged: (on) => controller.toggle(i.path, on),
+                ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(child: Text(i.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppFonts.userContent.copyWith(fontSize: 12))),
                 Text(formatBytes(i.bytes), style: theme.textTheme.bodySmall),

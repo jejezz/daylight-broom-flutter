@@ -45,48 +45,51 @@ class _AppsPageState extends State<AppsPage> {
         final c = widget.controller;
         final shown = c.apps.where((a) => a.name.toLowerCase().contains(_filter.toLowerCase())).toList();
         return Row(children: [
-          SizedBox(
-            width: 260,
-            child: Column(children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.xl, AppSpacing.md, AppSpacing.md),
-                child: Row(children: [
-                  Expanded(child: Text(l10n.appsTitle, style: theme.textTheme.titleMedium)),
-                  Text('${c.apps.length}', style: theme.textTheme.bodySmall),
-                  IconButton(
-                    tooltip: l10n.appsRefresh,
-                    icon: const Icon(Icons.refresh_rounded, size: 18),
-                    onPressed: c.loading ? null : c.load,
-                  ),
-                ]),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.md, AppSpacing.sm),
-                child: TextField(
-                  onChanged: (v) => setState(() => _filter = v),
-                  decoration: InputDecoration(
-                    hintText: l10n.appsSearchHint,
-                    prefixIcon: const Icon(Icons.search_rounded, size: 18),
-                    isDense: true,
+          // 한 묶음으로 두지 않으면 Tab 이 높이 순서로 목록과 상세 사이를 오간다.
+          FocusTraversalGroup(
+            child: SizedBox(
+              width: 260,
+              child: Column(children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.xl, AppSpacing.md, AppSpacing.md),
+                  child: Row(children: [
+                    Expanded(child: Text(l10n.appsTitle, style: theme.textTheme.titleMedium)),
+                    Text('${c.apps.length}', style: theme.textTheme.bodySmall),
+                    IconButton(
+                      tooltip: l10n.appsRefresh,
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      onPressed: c.loading ? null : c.load,
+                    ),
+                  ]),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.md, AppSpacing.sm),
+                  child: TextField(
+                    onChanged: (v) => setState(() => _filter = v),
+                    decoration: InputDecoration(
+                      hintText: l10n.appsSearchHint,
+                      prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                      isDense: true,
+                    ),
                   ),
                 ),
-              ),
-              Expanded(
-                child: c.loading && c.apps.isEmpty
-                    ? const Center(child: CircularProgressIndicator(strokeWidth: 3))
-                    : shown.isEmpty && c.loaded
-                        ? Center(child: Text(l10n.appsEmpty, style: theme.textTheme.bodySmall))
-                        : ListView.builder(
-                            padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.xs, AppSpacing.sm, AppSpacing.md),
-                            itemCount: shown.length,
-                            itemBuilder: (_, i) => _AppRow(
-                              app: shown[i],
-                              selected: shown[i].path == c.selected?.path,
-                              onTap: () => c.select(shown[i]),
+                Expanded(
+                  child: c.loading && c.apps.isEmpty
+                      ? const Center(child: CircularProgressIndicator(strokeWidth: 3))
+                      : shown.isEmpty && c.loaded
+                          ? Center(child: Text(l10n.appsEmpty, style: theme.textTheme.bodySmall))
+                          : ListView.builder(
+                              padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.xs, AppSpacing.sm, AppSpacing.md),
+                              itemCount: shown.length,
+                              itemBuilder: (_, i) => _AppRow(
+                                app: shown[i],
+                                selected: shown[i].path == c.selected?.path,
+                                onTap: () => c.select(shown[i]),
+                              ),
                             ),
-                          ),
-              ),
-            ]),
+                ),
+              ]),
+            ),
           ),
           Container(width: 1, color: b.border),
           Expanded(child: c.selected == null ? _Empty(text: l10n.appsSelectHint) : _Detail(controller: c, disk: widget.disk)),
@@ -108,7 +111,7 @@ class _AppRow extends StatefulWidget {
 }
 
 class _AppRowState extends State<_AppRow> {
-  bool _hover = false;
+  bool _hover = false, _focus = false;
 
   @override
   Widget build(BuildContext context) {
@@ -116,36 +119,33 @@ class _AppRowState extends State<_AppRow> {
     final b = context.broom;
     final sel = widget.selected;
     final fg = sel ? Colors.white : theme.colorScheme.onSurface;
-    return Semantics(
-      button: true,
+    return BroomPressable(
+      onPressed: widget.onTap,
+      onHover: (v) => setState(() => _hover = v),
+      onFocus: (v) => setState(() => _focus = v),
       selected: sel,
-      label: widget.app.name,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
-            margin: const EdgeInsets.only(bottom: 2),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-            decoration: BoxDecoration(
-              gradient: sel ? BroomAccent.accent : null,
-              color: sel ? null : (_hover ? b.glassHover : Colors.transparent),
-              borderRadius: BorderRadius.circular(10),
-              boxShadow: sel ? b.glow(BroomAccent.violet, blur: 16, alpha: 0.45) : null,
-            ),
-            child: Row(children: [
-              Expanded(
-                child: Text(widget.app.name,
-                    style: AppFonts.userContent.copyWith(fontSize: 13, color: fg), overflow: TextOverflow.ellipsis),
-              ),
-              Text(formatBytes(widget.app.bytes),
-                  style: TextStyle(fontSize: 11, color: sel ? Colors.white70 : theme.colorScheme.onSurfaceVariant)),
-            ]),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          margin: const EdgeInsets.only(bottom: 2),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+          decoration: BoxDecoration(
+            gradient: sel ? BroomAccent.accent : null,
+            color: sel ? null : (_hover ? b.glassHover : Colors.transparent),
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: sel ? b.glow(BroomAccent.violet, blur: 16, alpha: 0.45) : null,
           ),
+          foregroundDecoration: _focus ? broomFocusRing(sel ? Colors.white : BroomAccent.violet, radius: 10) : null,
+          child: Row(children: [
+            Expanded(
+              child: Text(widget.app.name,
+                  style: AppFonts.userContent.copyWith(fontSize: 13, color: fg), overflow: TextOverflow.ellipsis),
+            ),
+            Text(formatBytes(widget.app.bytes),
+                style: TextStyle(fontSize: 11, color: sel ? Colors.white70 : theme.colorScheme.onSurfaceVariant)),
+          ]),
         ),
       ),
     );
@@ -352,7 +352,7 @@ class _Row extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.sm, AppSpacing.md),
       child: Row(children: [
-        BroomCheckbox(value: checked, onChanged: onChanged),
+        BroomCheckbox(label: title, value: checked, onChanged: onChanged),
         const SizedBox(width: AppSpacing.md),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

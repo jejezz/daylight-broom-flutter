@@ -87,27 +87,30 @@ foreach ($p in (Get-Content -LiteralPath $env:DAYLIGHTBROOM_TRASH_LIST -Encoding
     if (!_windows || paths.isEmpty) return _fallback.trashAll(paths);
     late StreamController<TrashResult> out;
     Process? process;
-    File? list;
+    Directory? tempDir;
     final reported = <String>{};
 
     Future<void> cleanup() async {
       process?.kill();
       try {
-        await list?.delete();
+        // 목록 파일만 지우면 빈 폴더가 보낼 때마다 쌓인다: 폴더째 지운다.
+        // 정지할 때 PowerShell 이 아직 목록을 잡고 있어 실패하면, 끝난 뒤 [run]이 다시 부를 때 지운다.
+        await tempDir?.delete(recursive: true);
+        tempDir = null;
       } on Object {
-        // 임시 목록 파일은 못 지워도 그만이다.
+        // 임시 폴더는 못 지워도 그만이다.
       }
     }
 
     Future<void> run() async {
       try {
-        final dir = await Directory.systemTemp.createTemp('daylight_broom_trash_');
-        list = File('${dir.path}${Platform.pathSeparator}list.txt');
-        await list!.writeAsString(paths.join('\r\n'), encoding: utf8);
+        final dir = tempDir = await Directory.systemTemp.createTemp('daylight_broom_trash_');
+        final list = File('${dir.path}${Platform.pathSeparator}list.txt');
+        await list.writeAsString(paths.join('\r\n'), encoding: utf8);
         process = await Process.start(
           'powershell',
           ['-NoProfile', '-NonInteractive', '-Command', _script],
-          environment: {'DAYLIGHTBROOM_TRASH_LIST': list!.path},
+          environment: {'DAYLIGHTBROOM_TRASH_LIST': list.path},
         );
         final errors = StringBuffer();
         final stderrDone = process!.stderr.transform(utf8.decoder).forEach(errors.write);

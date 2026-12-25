@@ -213,14 +213,26 @@ class DuplicateController extends ChangeNotifier {
   /// 고른 파일을 [dest] 아래로 옮긴다. 원래 자리에서는 영구히 사라지고 백업 폴더에만 남는다.
   Future<void> backupSelected(String dest) => _trash({...selected}, backupDir: dest);
 
+  /// 백업 폴더 아래에 만들 폴더 이름. 드라이브 루트(`E:\`)는 basename 이 루트 자신이라, 그대로 join 하면 앞의 백업 폴더가
+  /// 버려지고 파일이 제자리에서 이름만 바뀐다. 그래서 구분자와 콜론을 뺀다 (`E:\` → `E`, `\\nas\pics` → `nas_pics`, `/` → 빈 이름).
+  @visibleForTesting
+  static String backupFolderName(String root, {p.Context? context}) {
+    final ctx = context ?? p.context;
+    final name = ctx.basename(root);
+    final isRoot = ctx.rootPrefix(name).isNotEmpty || (ctx.style == p.Style.windows && name.endsWith(':'));
+    if (!isRoot) return name;
+    return name.split(RegExp(r'[\\/:]+')).where((s) => s.isNotEmpty).join('_');
+  }
+
   /// `dest/<고른 폴더 이름>/<상대 경로>`로 옮긴다. 같은 이름이 있으면 번호를 붙인다.
   Stream<TrashResult> _backupAll(List<String> paths, String dest) async* {
     final root = folder ?? '';
+    final base = p.join(dest, backupFolderName(root));
     for (final path in paths) {
       try {
         final dir = p.dirname(path);
         final rel = p.isWithin(root, dir) ? p.relative(dir, from: root) : '';
-        final to = await _ops.move(path, p.join(dest, p.basename(root), rel));
+        final to = await _ops.move(path, p.join(base, rel));
         yield TrashResult(path, null, to);
       } on Object catch (e) {
         yield TrashResult(path, '$e');

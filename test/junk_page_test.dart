@@ -6,8 +6,10 @@ import 'package:daylight_broom/cleaner/scan_target.dart';
 import 'package:daylight_broom/cleaner/scanner.dart';
 import 'package:daylight_broom/l10n/app_localizations.dart';
 import 'package:daylight_broom/theme/app_theme.dart';
+import 'package:daylight_broom/ui/broom/buttons.dart';
 import 'package:daylight_broom/ui/junk_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
@@ -116,5 +118,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('archive'), findsWidgets);
     expect(find.textContaining('closer look'), findsOneWidget);
+  });
+
+  testWidgets('체크박스를 키보드로 바꾼다: 대상 전체와 항목 하나', (tester) async {
+    tester.view.physicalSize = const Size(960, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(host(ThemeMode.dark));
+    await tester.runAsync(controller.scan);
+    await tester.pump();
+    Finder box(String label) => find.byWidgetPredicate((w) => w is BroomCheckbox && w.label == label);
+
+    Future<void> tabTo(Finder box) async {
+      for (var i = 0; i < 40; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump(const Duration(milliseconds: 200));
+        final focused = FocusManager.instance.primaryFocus?.context;
+        if (focused != null && find.descendant(of: box, matching: find.byElementPredicate((e) => e == focused)).evaluate().isNotEmpty) return;
+      }
+      fail('Tab 으로 닿지 않는다: $box');
+    }
+
+    expect(controller.selected.length, 2);
+    await tabTo(box('User Caches'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(controller.selected, isEmpty);
+    await tabTo(box('cache1'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(controller.selected.map(p.basename), ['cache1']);
+    expect(tester.widget<BroomCheckbox>(box('User Caches')).value, isNull); // 일부 선택
   });
 }

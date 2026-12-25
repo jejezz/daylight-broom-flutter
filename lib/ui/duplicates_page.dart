@@ -462,7 +462,12 @@ class _FileRow extends StatelessWidget {
     final theme = Theme.of(context);
     Widget box = Opacity(
       opacity: enabled ? 1 : 0.35,
-      child: IgnorePointer(ignoring: !enabled, child: BroomCheckbox(value: checked, onChanged: onChanged)),
+      // 같은 이름이 여럿이므로 위치까지 읽어 준다. 꺼진 상자는 키보드로도 고를 수 없다.
+      child: BroomCheckbox(
+        label: '${p.basename(file.path)}, $location',
+        value: checked,
+        onChanged: enabled ? onChanged : null,
+      ),
     );
     if (!enabled) box = Tooltip(message: l10n.dupKeepOne, child: box);
     return Padding(

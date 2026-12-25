@@ -15,6 +15,7 @@ import 'package:daylight_broom/theme/app_theme.dart';
 import 'package:daylight_broom/ui/broom/buttons.dart';
 import 'package:daylight_broom/ui/duplicates_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
@@ -215,6 +216,20 @@ void main() {
       expect(File(a).existsSync(), isTrue);
       expect(c.lastBackupDir, dest);
       expect(records.single.resultPath, dest);
+    });
+
+    test('드라이브 루트를 골라도 백업 폴더 안으로 옮긴다', () {
+      String name(String root, p.Context ctx) => DuplicateController.backupFolderName(root, context: ctx);
+      expect(name(r'E:\', p.windows), 'E');
+      expect(name('E:', p.windows), 'E');
+      expect(name(r'\\nas\pics', p.windows), 'nas_pics');
+      expect(name(r'C:\Users\me\Photos', p.windows), 'Photos');
+      expect(name('/', p.posix), '');
+      expect(name('/Users/me/a:', p.posix), 'a:'); // 루트가 아니면 이름 그대로
+      for (final root in [r'E:\', 'E:', r'\\nas\pics']) {
+        final to = p.windows.join(r'D:\backup', name(root, p.windows), 'sub');
+        expect(p.windows.isWithin(r'D:\backup', to), isTrue, reason: to);
+      }
     });
 
     test('링크를 거친 경로로 골라도 찾은 폴더 안이면 백업 폴더로 쓸 수 없다', () async {
@@ -448,5 +463,55 @@ void main() {
     expect(find.text('최근 정리한 중복 파일'), findsNothing);
     expect(zone, findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('체크박스를 키보드로 골라도 묶음마다 하나는 남는다', (tester) async {
+    tester.view.physicalSize = const Size(1000, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final fake = _FakeScan();
+    final c = DuplicateController(starter: fake.start, ops: _Ops());
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.dark(),
+      locale: const Locale('ko'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: DuplicatesPage(controller: c, disk: _Disk(), pickFolder: (_) async => '/r')),
+    ));
+    await tester.tap(find.text('폴더 고르기'));
+    await tester.pump();
+    fake.group(_group('h', 10, ['/r/a.jpg', '/r/sub/a.jpg']));
+    await tester.pump();
+    final boxes = find.byType(BroomCheckbox);
+    expect(tester.widgetList<BroomCheckbox>(boxes).map((b) => b.label).toSet().length, 2); // 이름이 같아도 구별된다
+
+    Future<void> tabTo(Finder box) async {
+      for (var i = 0; i < 40; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump(const Duration(milliseconds: 200));
+        final focused = FocusManager.instance.primaryFocus?.context;
+        if (focused != null && find.descendant(of: box, matching: find.byElementPredicate((e) => e == focused)).evaluate().isNotEmpty) return;
+      }
+      fail('Tab 으로 닿지 않는다: $box');
+    }
+
+    await tabTo(boxes.first);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(c.selected, {'/r/a.jpg'});
+
+    // 남은 하나는 꺼져 있다: 한 바퀴를 다 돌아도 초점이 가지 않는다.
+    expect(tester.widget<BroomCheckbox>(boxes.last).onChanged, isNull);
+    for (var i = 0; i < 20; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump(const Duration(milliseconds: 200));
+      final focused = FocusManager.instance.primaryFocus?.context;
+      expect(find.descendant(of: boxes.last, matching: find.byElementPredicate((e) => e == focused)), findsNothing);
+    }
+    // 고른 것은 다시 뺄 수 있다.
+    await tabTo(boxes.first);
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(c.selected, isEmpty);
   });
 }
