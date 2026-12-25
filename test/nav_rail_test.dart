@@ -81,6 +81,39 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('Tab 은 레일을 다 돈 뒤 본문으로 간다 (높이가 겹쳐도 오가지 않는다)', (tester) async {
+    final pressed = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.dark(),
+      home: Scaffold(
+        body: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          NavRail(
+            index: 0,
+            onChanged: (i) => pressed.add('메뉴 $i'),
+            items: [for (var i = 0; i < 3; i++) NavItem(icon: Icons.home, label: '메뉴 $i')],
+            footer: const [NavItem(icon: Icons.info, label: '정보')],
+            footerActions: [() => pressed.add('정보')],
+          ),
+          Expanded(
+            child: Column(children: [
+              for (var i = 0; i < 3; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 90),
+                  child: TextButton(onPressed: () => pressed.add('본문 $i'), child: Text('본문 $i')),
+                ),
+            ]),
+          ),
+        ]),
+      ),
+    ));
+    for (var i = 0; i < 7; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    }
+    expect(pressed, ['메뉴 0', '메뉴 1', '메뉴 2', '정보', '본문 0', '본문 1', '본문 2']);
+  });
+
   testWidgets('레일이 스크롤될 때 Tab 으로 간 항목이 화면 안으로 들어온다', (tester) async {
     tester.view.physicalSize = const Size(400, 320);
     tester.view.devicePixelRatio = 1;

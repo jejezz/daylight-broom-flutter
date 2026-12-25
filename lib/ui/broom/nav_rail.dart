@@ -35,36 +35,39 @@ class NavRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final b = context.broom;
-    return Container(
-      width: 104,
-      decoration: BoxDecoration(color: b.rail, border: Border(right: BorderSide(color: b.border))),
-      padding: const EdgeInsets.symmetric(vertical: 18),
-      child: Column(
-        children: [
-          const _Logo(),
-          const SizedBox(height: 22),
-          // 항목이 많아 창 높이(최소 560)를 넘으면 넘치지 않고 스크롤한다.
-          Expanded(
-            // 스크롤 영역은 레일 전체 폭이어야 한다. 그냥 두면 글자 폭으로 줄어 스크롤바가 아이콘·글자를 덮는다.
-            // 스크롤바는 얇게 오른쪽 끝에 붙이고, 단추의 좌우 여백(_gutter) 안에만 그린다.
-            child: SizedBox(
-              width: double.infinity,
-              child: ScrollbarTheme(
-                data: ScrollbarTheme.of(context).copyWith(
-                  thickness: const WidgetStatePropertyAll(4),
-                  crossAxisMargin: 2,
-                ),
-                child: SingleChildScrollView(
-                  child: Column(children: [
-                    for (var i = 0; i < items.length; i++)
-                      _RailButton(item: items[i], active: i == index, onTap: () => onChanged(i)),
-                  ]),
+    // 한 묶음으로 두지 않으면 Tab 이 높이 순서로 레일과 본문 사이를 오간다.
+    return FocusTraversalGroup(
+      child: Container(
+        width: 104,
+        decoration: BoxDecoration(color: b.rail, border: Border(right: BorderSide(color: b.border))),
+        padding: const EdgeInsets.symmetric(vertical: 18),
+        child: Column(
+          children: [
+            const _Logo(),
+            const SizedBox(height: 22),
+            // 항목이 많아 창 높이(최소 560)를 넘으면 넘치지 않고 스크롤한다.
+            Expanded(
+              // 스크롤 영역은 레일 전체 폭이어야 한다. 그냥 두면 글자 폭으로 줄어 스크롤바가 아이콘·글자를 덮는다.
+              // 스크롤바는 얇게 오른쪽 끝에 붙이고, 단추의 좌우 여백(_gutter) 안에만 그린다.
+              child: SizedBox(
+                width: double.infinity,
+                child: ScrollbarTheme(
+                  data: ScrollbarTheme.of(context).copyWith(
+                    thickness: const WidgetStatePropertyAll(4),
+                    crossAxisMargin: 2,
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(children: [
+                      for (var i = 0; i < items.length; i++)
+                        _RailButton(item: items[i], active: i == index, onTap: () => onChanged(i)),
+                    ]),
+                  ),
                 ),
               ),
             ),
-          ),
-          for (var i = 0; i < footer.length; i++) _RailButton(item: footer[i], active: false, onTap: footerActions[i], dim: true),
-        ],
+            for (var i = 0; i < footer.length; i++) _RailButton(item: footer[i], active: false, onTap: footerActions[i], dim: true),
+          ],
+        ),
       ),
     );
   }
