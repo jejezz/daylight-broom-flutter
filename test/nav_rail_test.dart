@@ -40,7 +40,7 @@ void main() {
     }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.windows}));
   }
 
-  testWidgets('메뉴와 아래쪽 단추를 Tab 으로 옮겨 가 Enter·Space 로 누르고, 이름은 한 번만 읽힌다', (tester) async {
+  testWidgets('메뉴를 Tab 으로 옮겨 가 Enter·Space 로 누르고, 이름은 한 번만 읽힌다', (tester) async {
     final handle = tester.ensureSemantics();
     final pressed = <String>[];
     await tester.pumpWidget(MaterialApp(
@@ -51,12 +51,10 @@ void main() {
           index: 0,
           onChanged: (i) => pressed.add('$i'),
           items: const [NavItem(icon: Icons.home, label: '개요'), NavItem(icon: Icons.copy, label: '중복 파일')],
-          footer: const [NavItem(icon: Icons.info, label: '정보')],
-          footerActions: [() => pressed.add('정보')],
         ),
       ),
     ));
-    for (final (label, selected) in [('개요', true), ('중복 파일', false), ('정보', false)]) {
+    for (final (label, selected) in [('개요', true), ('중복 파일', false)]) {
       expect(
         tester.getSemantics(find.text(label)),
         matchesSemantics(
@@ -72,12 +70,12 @@ void main() {
         ),
       );
     }
-    for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.space, LogicalKeyboardKey.enter]) {
+    for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.space]) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(key);
     }
-    expect(pressed, ['0', '1', '정보']);
+    expect(pressed, ['0', '1']);
     handle.dispose();
   });
 
@@ -91,8 +89,6 @@ void main() {
             index: 0,
             onChanged: (i) => pressed.add('메뉴 $i'),
             items: [for (var i = 0; i < 3; i++) NavItem(icon: Icons.home, label: '메뉴 $i')],
-            footer: const [NavItem(icon: Icons.info, label: '정보')],
-            footerActions: [() => pressed.add('정보')],
           ),
           Expanded(
             child: Column(children: [
@@ -106,12 +102,12 @@ void main() {
         ]),
       ),
     ));
-    for (var i = 0; i < 7; i++) {
+    for (var i = 0; i < 6; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     }
-    expect(pressed, ['메뉴 0', '메뉴 1', '메뉴 2', '정보', '본문 0', '본문 1', '본문 2']);
+    expect(pressed, ['메뉴 0', '메뉴 1', '메뉴 2', '본문 0', '본문 1', '본문 2']);
   });
 
   testWidgets('레일이 스크롤될 때 Tab 으로 간 항목이 화면 안으로 들어온다', (tester) async {

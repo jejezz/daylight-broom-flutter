@@ -12,7 +12,9 @@ import 'package:daylight_broom/system/login_item.dart';
 import 'package:daylight_broom/theme/app_theme.dart';
 import 'package:daylight_broom/theme/broom_style.dart';
 import 'package:daylight_broom/ui/broom/buttons.dart';
+import 'package:daylight_broom/ui/broom/nav_rail.dart';
 import 'package:daylight_broom/ui/shell.dart';
+import 'package:daylight_broom/window/title_bar_style.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -77,8 +79,16 @@ void main() {
       expect(find.byType(GradientButton).hitTestable(), findsOneWidget); // 지금 정리
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.text('정보'));
+      await tester.tap(find.byTooltip('정보'));
       expect(about, 1);
+
+      // 앱 바는 창 전체 폭의 불투명한 단색이고 OS 제목 표시줄과 색이 같다 (title-bar.md). 레일은 바로 아래에서 시작한다.
+      final bar = tester.getRect(find.byType(AppBar));
+      expect((bar.topLeft, bar.width), (Offset.zero, 960));
+      expect(tester.getRect(find.byType(NavRail)).top, bar.bottom);
+      final material = tester.widget<Material>(find.descendant(of: find.byType(AppBar), matching: find.byType(Material)).first);
+      expect(material.color!.a, 1);
+      expect(material.color, titleBarColorsFor(Theme.of(tester.element(find.byType(BroomShell)))).caption);
 
       final style = Theme.of(tester.element(find.byType(BroomShell))).extension<BroomStyle>()!;
       expect(style.glowScale, mode == ThemeMode.dark ? 1 : lessThan(1));
