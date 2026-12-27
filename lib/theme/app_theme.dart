@@ -251,9 +251,13 @@ abstract final class AppTheme {
         labelSmall: TextStyle(fontSize: small - 0.5, color: textLow),
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: Colors.transparent,
+        // OS 제목 표시줄은 한 색으로만 칠할 수 있다. 앱 바도 단색(배경 그라디언트의 시작색)으로 두고
+        // 제목 표시줄을 같은 색으로 잇는다 (title-bar.md, lib/window/title_bar_style.dart).
+        backgroundColor: broom.background.colors.first,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        shape: Border(bottom: BorderSide(color: broom.border)),
         centerTitle: false,
         // 앱 바 높이는 앱마다 따로 정하지 않고 여기서만 정한다 (ui-ux.md §4).
         toolbarHeight: dense ? 44 : kToolbarHeight,

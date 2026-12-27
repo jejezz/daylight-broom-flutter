@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../app_identity.dart';
 import '../../theme/broom_style.dart';
 import 'buttons.dart';
 
@@ -11,23 +10,18 @@ class NavItem {
   final String label;
 }
 
-/// 왼쪽 레일: 로고, 아이콘 단추, 활성 항목에는 빛나는 그라디언트 알약.
-/// [footer]는 아래쪽의 동작 단추(정보 등)로, 선택 상태가 없다.
+/// 왼쪽 레일: 아이콘 단추, 활성 항목에는 빛나는 그라디언트 알약. 앱 아이콘과 정보 단추는 앱 바에 있다.
 class NavRail extends StatelessWidget {
   const NavRail({
     super.key,
     required this.index,
     required this.onChanged,
     required this.items,
-    this.footer = const [],
-    this.footerActions = const [],
-  }) : assert(footer.length == footerActions.length);
+  });
 
   final int index;
   final ValueChanged<int> onChanged;
   final List<NavItem> items;
-  final List<NavItem> footer;
-  final List<VoidCallback> footerActions;
 
   /// 단추 좌우 여백. 스크롤바(두께 4 + 끝 여백 2)와 글자 사이가 적어도 11px 떨어지게 한다.
   static const double _gutter = 17;
@@ -43,8 +37,6 @@ class NavRail extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 18),
         child: Column(
           children: [
-            const _Logo(),
-            const SizedBox(height: 22),
             // 항목이 많아 창 높이(최소 560)를 넘으면 넘치지 않고 스크롤한다.
             Expanded(
               // 스크롤 영역은 레일 전체 폭이어야 한다. 그냥 두면 글자 폭으로 줄어 스크롤바가 아이콘·글자를 덮는다.
@@ -65,7 +57,6 @@ class NavRail extends StatelessWidget {
                 ),
               ),
             ),
-            for (var i = 0; i < footer.length; i++) _RailButton(item: footer[i], active: false, onTap: footerActions[i], dim: true),
           ],
         ),
       ),
@@ -73,27 +64,12 @@ class NavRail extends StatelessWidget {
   }
 }
 
-/// 레일 맨 위: 앱 아이콘 (작업 표시줄·Dock 의 아이콘과 같은 그림). 그림 자체에 모서리와 여백이 있어 틀을 두르지 않는다.
-class _Logo extends StatelessWidget {
-  const _Logo();
-
-  @override
-  Widget build(BuildContext context) => Image.asset(
-        AppIdentity.iconAsset,
-        width: 48,
-        height: 48,
-        filterQuality: FilterQuality.medium,
-        semanticLabel: AppIdentity.displayName,
-      );
-}
-
 class _RailButton extends StatefulWidget {
-  const _RailButton({required this.item, required this.active, required this.onTap, this.dim = false});
+  const _RailButton({required this.item, required this.active, required this.onTap});
 
   final NavItem item;
   final bool active;
   final VoidCallback onTap;
-  final bool dim;
 
   @override
   State<_RailButton> createState() => _RailButtonState();
@@ -110,7 +86,7 @@ class _RailButtonState extends State<_RailButton> {
     final active = widget.active;
     final fg = active
         ? Colors.white
-        : (_hover ? scheme.onSurface : (widget.dim ? scheme.onSurfaceVariant.withValues(alpha: 0.7) : scheme.onSurfaceVariant));
+        : (_hover ? scheme.onSurface : scheme.onSurfaceVariant);
     return BroomPressable(
       onPressed: widget.onTap,
       onHover: (v) => setState(() => _hover = v),

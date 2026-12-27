@@ -16,7 +16,6 @@ import '../l10n/app_localizations.dart';
 import '../settings/settings_dialog.dart';
 import '../system/login_item.dart';
 import '../theme/app_theme.dart';
-import '../window/focus_tint.dart';
 import 'apps_page.dart';
 import 'broom/glass.dart';
 import 'broom/nav_rail.dart';
@@ -26,7 +25,7 @@ import 'junk_page.dart';
 import 'overview_page.dart';
 import 'storage_page.dart';
 
-/// 앱의 뼈대: 왼쪽 NavRail + 오른쪽 페이지. 페이지는 목록(`_pages`)에서 고르므로
+/// 앱의 뼈대: 위쪽 앱 바, 그 아래 왼쪽 NavRail + 오른쪽 페이지. 페이지는 목록(`_pages`)에서 고르므로
 /// 정크·앱 제거 같은 새 기능은 항목 하나를 더하면 레일에 나타난다.
 class BroomShell extends StatefulWidget {
   const BroomShell({super.key, required this.onAbout, required this.service, required this.loginItem, this.homeKey, this.junk, this.disk, this.apps, this.usage, this.duplicates});
@@ -128,38 +127,38 @@ class _BroomShellState extends State<BroomShell> {
       DuplicatesPage(controller: _duplicates, disk: _disk.info, service: widget.service),
       StoragePage(disk: _disk, usage: _usage, active: _index == items.length - 1),
     ];
-    // 레일이 창 높이 전체를 쓰고, 앱 바는 오른쪽 내용 위에만 둔다.
+    // 앱 바는 창 전체 폭의 단색이라 OS 제목 표시줄과 한 색으로 이어진다 (title-bar.md). 레일은 그 아래에서 시작한다.
     return Material(
       color: Colors.transparent,
       child: BroomBackground(
-        child: Row(children: [
-          NavRail(
-            index: _index,
-            onChanged: (i) => setState(() => _index = i),
-            items: items,
-            footer: [NavItem(icon: Icons.info_outline_rounded, label: l10n.aboutTooltip)],
-            footerActions: [widget.onAbout],
-          ),
-          Expanded(
-            child: Scaffold(
-              backgroundColor: Colors.transparent,
-              appBar: AppBar(
-                flexibleSpace: const FocusTint(),
-                title: const Text(AppIdentity.displayName),
-                actions: [
-                  IconButton(
-                    tooltip: AppLocalizations.of(context).settingsTooltip,
-                    icon: const Icon(Icons.settings_outlined),
-                    onPressed: () => showSettingsDialog(context, loginItem: widget.loginItem),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                ],
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+            title: Row(children: [
+              Image.asset(AppIdentity.iconAsset, width: 32, height: 32, filterQuality: FilterQuality.medium, excludeFromSemantics: true),
+              const SizedBox(width: 10),
+              const Flexible(child: Text(AppIdentity.displayName, overflow: TextOverflow.ellipsis)),
+            ]),
+            actions: [
+              IconButton(
+                tooltip: l10n.settingsTooltip,
+                icon: const Icon(Icons.settings_outlined),
+                onPressed: () => showSettingsDialog(context, loginItem: widget.loginItem),
               ),
-              // 모두 마운트해 두어야 트레이의 "지금 정리"가 어느 탭에서든 자동 정리 화면에 닿는다.
-              body: IndexedStack(index: _index, children: pages),
-            ),
+              IconButton(
+                tooltip: l10n.aboutTooltip,
+                icon: const Icon(Icons.info_outline_rounded),
+                onPressed: widget.onAbout,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+            ],
           ),
-        ]),
+          body: Row(children: [
+            NavRail(index: _index, onChanged: (i) => setState(() => _index = i), items: items),
+            // 모두 마운트해 두어야 트레이의 "지금 정리"가 어느 탭에서든 자동 정리 화면에 닿는다.
+            Expanded(child: IndexedStack(index: _index, children: pages)),
+          ]),
+        ),
       ),
     );
   }
