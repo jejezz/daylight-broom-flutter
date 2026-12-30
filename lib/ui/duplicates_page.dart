@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:desktop_drop/desktop_drop.dart';
@@ -149,7 +150,7 @@ class DuplicatesPageState extends State<DuplicatesPage> {
     if (c.groups.isEmpty && !c.scanning) {
       final text = switch (c.status) {
         DuplicateStatus.done => l10n.dupNone(c.scannedFiles),
-        DuplicateStatus.cancelled => l10n.dupCancelled,
+        DuplicateStatus.cancelled => l10n.dupCancelledEmpty,
         _ => l10n.dupIntro,
       };
       final zone = _DropZone(
@@ -181,7 +182,7 @@ class DuplicatesPageState extends State<DuplicatesPage> {
             child: Text(
               c.scanning
                   ? l10n.dupFoundSoFar(groups.length, c.duplicateFiles)
-                  : l10n.dupSummary(groups.length, c.duplicateFiles, formatBytes(c.wastedBytes)),
+                  : '${l10n.dupSummary(groups.length, c.duplicateFiles, formatBytes(c.wastedBytes))} · ${l10n.dupTook(formatElapsed(c.elapsed))}',
               style: theme.textTheme.bodySmall,
             ),
           ),
@@ -193,10 +194,12 @@ class DuplicatesPageState extends State<DuplicatesPage> {
         const SizedBox(height: AppSpacing.md),
       ],
       Expanded(
-        child: ListView.builder(
-          itemCount: groups.length,
-          itemBuilder: (_, i) => _card(groups[i]),
-        ),
+        child: groups.isEmpty
+            ? _ScanSteps(comparing: c.progress?.phase == DuplicatePhase.hashing)
+            : ListView.builder(
+                itemCount: groups.length,
+                itemBuilder: (_, i) => _card(groups[i]),
+              ),
       ),
     ]);
   }
@@ -305,17 +308,86 @@ class _DuplicateHistory extends StatelessWidget {
   }
 }
 
-/// 찾는 중: 진행 막대(비교 단계는 읽은 바이트 비율), 지금 보는 폴더·파일, 정지 단추.
-class _ScanProgress extends StatelessWidget {
-  const _ScanProgress({required this.controller});
+/// 아직 찾은 묶음이 없을 때 목록 자리에 보이는 안내: 지금 어느 단계이고 목록이 언제 나오는지.
+class _ScanSteps extends StatelessWidget {
+  const _ScanSteps({required this.comparing});
 
-  final DuplicateController controller;
+  /// 2단계(내용 비교)에 들어갔는지.
+  final bool comparing;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final c = controller;
+    final muted = theme.colorScheme.onSurfaceVariant;
+    Widget step(String title, String body, {required bool active, required bool done}) => Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              done ? Icons.check_circle_rounded : (active ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded),
+              size: 18,
+              color: done ? BroomAccent.mint : (active ? BroomAccent.violet : muted),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: theme.textTheme.titleSmall?.copyWith(color: active ? null : muted)),
+                const SizedBox(height: AppSpacing.xs),
+                Text(body, style: theme.textTheme.bodySmall),
+              ]),
+            ),
+          ],
+        );
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            step(l10n.dupStepListing, l10n.dupStepListingBody, active: !comparing, done: comparing),
+            const SizedBox(height: AppSpacing.lg),
+            step(l10n.dupStepComparing, l10n.dupStepComparingBody, active: comparing, done: false),
+            if (!comparing) ...[
+              const SizedBox(height: AppSpacing.lg),
+              Text(l10n.dupListingStopNote, style: theme.textTheme.bodyMedium),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// 찾는 중: 진행 막대(비교 단계는 읽은 바이트 비율), 경과 시간, 지금 보는 폴더·파일, 정지 단추.
+class _ScanProgress extends StatefulWidget {
+  const _ScanProgress({required this.controller});
+
+  final DuplicateController controller;
+
+  @override
+  State<_ScanProgress> createState() => _ScanProgressState();
+}
+
+class _ScanProgressState extends State<_ScanProgress> {
+  /// 큰 폴더 하나를 읽느라 진행 소식이 뜸해도 경과 시간은 1초마다 흐르게 한다.
+  late final Timer _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _tick.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final c = widget.controller;
     final pr = c.progress;
     final hashing = pr != null && pr.phase == DuplicatePhase.hashing && pr.total > 0;
     final current = pr == null || pr.current.isEmpty ? '' : abbreviateHome(pr.current);
@@ -324,10 +396,16 @@ class _ScanProgress extends StatelessWidget {
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(
-              hashing ? l10n.dupHashing(formatBytes(pr.done), formatBytes(pr.total)) : l10n.dupListing(pr?.files ?? 0),
-              style: theme.textTheme.titleSmall,
-            ),
+            Row(children: [
+              Expanded(
+                child: Text(
+                  hashing ? l10n.dupHashing(formatBytes(pr.done), formatBytes(pr.total)) : l10n.dupListing(pr?.files ?? 0),
+                  style: theme.textTheme.titleSmall,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Text(l10n.dupElapsed(formatElapsed(c.elapsed)), style: theme.textTheme.bodySmall),
+            ]),
             const SizedBox(height: AppSpacing.sm),
             ClipRRect(
               borderRadius: BorderRadius.circular(999),

@@ -101,6 +101,11 @@ class DuplicateController extends ChangeNotifier {
     _notifyPending = false;
   }
 
+  final Stopwatch _clock = Stopwatch();
+
+  /// 찾기에 걸린 시간. 찾는 중에는 늘고, 끝나거나 멈추면 그대로 남는다.
+  Duration get elapsed => _clock.elapsed;
+
   bool get scanning => status == DuplicateStatus.scanning;
   int get wastedBytes => groups.fold(0, (s, g) => s + g.wastedBytes);
   int get duplicateFiles => groups.fold(0, (s, g) => s + g.files.length);
@@ -127,6 +132,9 @@ class DuplicateController extends ChangeNotifier {
     final gen = ++_generation;
     folder = target;
     status = DuplicateStatus.scanning;
+    _clock
+      ..reset()
+      ..start();
     progress = null;
     error = null;
     groups = [];
@@ -165,6 +173,7 @@ class DuplicateController extends ChangeNotifier {
     } finally {
       if (gen == _generation) {
         _handle = null;
+        _clock.stop();
         _stopScanNotify();
         if (status == DuplicateStatus.scanning) status = DuplicateStatus.cancelled;
         _sort();
