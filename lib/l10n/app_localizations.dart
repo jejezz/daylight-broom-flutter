@@ -2243,6 +2243,54 @@ abstract class AppLocalizations {
   /// **'지금까지 {groups}묶음 · 파일 {files}개 찾음'**
   String dupFoundSoFar(int groups, int files);
 
+  /// No description provided for @dupElapsed.
+  ///
+  /// In ko, this message translates to:
+  /// **'경과 {time}'**
+  String dupElapsed(String time);
+
+  /// No description provided for @dupTook.
+  ///
+  /// In ko, this message translates to:
+  /// **'{time} 걸림'**
+  String dupTook(String time);
+
+  /// No description provided for @dupStepListing.
+  ///
+  /// In ko, this message translates to:
+  /// **'1단계 · 파일 훑기'**
+  String get dupStepListing;
+
+  /// No description provided for @dupStepListingBody.
+  ///
+  /// In ko, this message translates to:
+  /// **'크기가 같은 파일을 가려내려고 폴더 전체의 파일 목록을 먼저 만듭니다. 파일이 많으면 몇 분 걸릴 수 있습니다.'**
+  String get dupStepListingBody;
+
+  /// No description provided for @dupStepComparing.
+  ///
+  /// In ko, this message translates to:
+  /// **'2단계 · 내용 비교'**
+  String get dupStepComparing;
+
+  /// No description provided for @dupStepComparingBody.
+  ///
+  /// In ko, this message translates to:
+  /// **'크기가 같은 파일의 내용을 비교합니다. 똑같은 파일을 찾는 대로 이 자리에 목록이 나타납니다.'**
+  String get dupStepComparingBody;
+
+  /// No description provided for @dupListingStopNote.
+  ///
+  /// In ko, this message translates to:
+  /// **'중복 목록은 2단계부터 나옵니다. 1단계에서 정지하면 보여 줄 결과가 없습니다.'**
+  String get dupListingStopNote;
+
+  /// No description provided for @dupCancelledEmpty.
+  ///
+  /// In ko, this message translates to:
+  /// **'중복 파일을 찾기 전에 멈춰서 보여 줄 결과가 없습니다.'**
+  String get dupCancelledEmpty;
+
   /// No description provided for @dupRevealFinder.
   ///
   /// In ko, this message translates to:

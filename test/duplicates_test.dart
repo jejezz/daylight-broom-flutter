@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:daylight_broom/cleaner/disk_info.dart';
+import 'package:daylight_broom/cleaner/format.dart';
 import 'package:daylight_broom/duplicates/duplicate_controller.dart';
 import 'package:daylight_broom/duplicates/duplicate_scanner.dart';
 import 'package:daylight_broom/engine/batch_trash.dart';
@@ -67,6 +68,16 @@ class _FakeScan {
       if (!done.isCompleted) done.complete(null);
     });
   }
+}
+
+/// 경과 시간을 손으로 정하는 상태 (가짜 시간 안에서는 Stopwatch 가 흐르지 않는다).
+class _TimedController extends DuplicateController {
+  _TimedController({super.starter, super.ops});
+
+  Duration time = Duration.zero;
+
+  @override
+  Duration get elapsed => time;
 }
 
 /// 결과를 손으로 하나씩 내보내는 휴지통. 구독이 끊기면 [cancelled].
@@ -280,6 +291,37 @@ void main() {
       expect(c.groups, hasLength(1));
     });
 
+    testWidgets('묶음이 쏟아져도 화면 알림은 모아서 하고, 마지막 것까지 알린다', (tester) async {
+      final fake = _FakeScan();
+      final c = DuplicateController(starter: fake.start, ops: _Ops());
+      final scanning = c.scan('/r');
+      await tester.pump();
+      var notified = 0;
+      var seen = 0;
+      c.addListener(() {
+        notified++;
+        seen = c.groups.length;
+      });
+      for (var i = 0; i < 1000; i++) {
+        fake.group(_group('h$i', 100, ['/r/a$i', '/r/b$i']));
+      }
+      expect(c.groups, hasLength(1000)); // 상태는 바로 바뀐다
+      expect(notified, 1);
+      await tester.pump(DuplicateController.scanNotifyInterval);
+      expect(notified, 2);
+      expect(seen, 1000);
+      // 정지하면 밀린 알림을 기다리지 않고 바로 알린다.
+      fake.group(_group('last', 100, ['/r/a', '/r/b']));
+      c.cancel();
+      await scanning;
+      expect(c.status, DuplicateStatus.cancelled);
+      expect(seen, 1001);
+      final after = notified;
+      await tester.pump(DuplicateController.scanNotifyInterval * 2);
+      expect(notified, after);
+      c.dispose();
+    });
+
     test('묶음마다 하나는 남긴다: 마지막 하나는 고를 수 없다', () async {
       final fake = _FakeScan();
       final c = DuplicateController(starter: fake.start, ops: _Ops());
@@ -372,6 +414,98 @@ void main() {
     await tester.tap(find.byTooltip('휴지통으로 보내기').last);
     await tester.pump();
     expect(ops.trashed, ['/r/sub/a.jpg']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('묶음이 늘어도 이미 있는 카드는 다시 만들지 않고, 선택이 바뀌면 다시 만든다', (tester) async {
+    final fake = _FakeScan();
+    final c = DuplicateController(starter: fake.start, ops: _Ops());
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.dark(),
+      locale: const Locale('ko'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: DuplicatesPage(controller: c, disk: _Disk())),
+    ));
+    c.scan('/r');
+    await tester.pump();
+    fake.group(_group('h1', 10, ['/r/one.jpg', '/r/two.jpg']));
+    await tester.pump();
+    Widget box() => tester.widget(find.byType(BroomCheckbox).first);
+    final before = box();
+    fake.group(_group('h2', 10, ['/r/three.jpg', '/r/four.jpg']));
+    await tester.pump(DuplicateController.scanNotifyInterval);
+    await tester.pump();
+    expect(find.textContaining('2묶음'), findsOneWidget);
+    expect(identical(box(), before), isTrue);
+
+    c.toggle(c.groups.first, '/r/one.jpg', true);
+    await tester.pump();
+    expect((box() as BroomCheckbox).value, isTrue);
+    c.cancel();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  test('경과 시간은 분:초, 한 시간부터는 시:분:초', () {
+    expect(formatElapsed(const Duration(seconds: 7)), '0:07');
+    expect(formatElapsed(const Duration(minutes: 12, seconds: 34)), '12:34');
+    expect(formatElapsed(const Duration(hours: 1, minutes: 2, seconds: 3)), '1:02:03');
+  });
+
+  testWidgets('묶음이 나오기 전에는 단계와 목록이 나오는 때를 알리고, 진행 소식이 없어도 경과 시간이 흐른다', (tester) async {
+    final fake = _FakeScan();
+    final c = _TimedController(starter: fake.start, ops: _Ops());
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.dark(),
+      locale: const Locale('ko'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: DuplicatesPage(controller: c, disk: _Disk())),
+    ));
+    c.scan('/r');
+    await tester.pump();
+    fake.progress(const DuplicateProgress(phase: DuplicatePhase.listing, files: 1200, current: '/r/a'));
+    await tester.pump();
+    expect(find.text('경과 0:00'), findsOneWidget);
+    expect(find.textContaining('중복 목록은 2단계부터 나옵니다'), findsOneWidget);
+    c.time = const Duration(seconds: 83);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('경과 1:23'), findsOneWidget);
+
+    // 비교에 들어가면 1단계에서 정지할 때의 주의는 사라지고, 묶음이 나오면 안내 대신 목록이 보인다.
+    fake.progress(const DuplicateProgress(phase: DuplicatePhase.hashing, files: 1200, done: 1, total: 100));
+    await tester.pump(DuplicateController.scanNotifyInterval);
+    await tester.pump();
+    expect(find.textContaining('중복 목록은 2단계부터 나옵니다'), findsNothing);
+    expect(find.text('2단계 · 내용 비교'), findsOneWidget);
+    fake.group(_group('h', 10, ['/r/a.jpg', '/r/b.jpg']));
+    await tester.pump(DuplicateController.scanNotifyInterval);
+    await tester.pump();
+    expect(find.text('2단계 · 내용 비교'), findsNothing);
+    expect(find.text('b.jpg'), findsWidgets);
+    c.cancel();
+    await tester.pump();
+    await tester.pump(); // 정지 알림은 앞 프레임 도중에 온다
+    expect(find.textContaining('1:23 걸림'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('훑는 중에 정지하면 보여 줄 결과가 없다고 알린다', (tester) async {
+    final fake = _FakeScan();
+    final c = DuplicateController(starter: fake.start, ops: _Ops());
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.dark(),
+      locale: const Locale('ko'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: DuplicatesPage(controller: c, disk: _Disk())),
+    ));
+    c.scan('/r');
+    await tester.pump();
+    c.cancel();
+    await tester.pump();
+    expect(find.text('중복 파일을 찾기 전에 멈춰서 보여 줄 결과가 없습니다.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
