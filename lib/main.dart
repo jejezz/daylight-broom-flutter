@@ -31,6 +31,7 @@ import 'ui/home_screen.dart';
 import 'ui/shell.dart';
 import 'update/update_scope.dart';
 import 'update/update_service.dart';
+import 'window/next_frame.dart';
 import 'window/title_bar_style.dart';
 import 'window/window_placement.dart';
 
@@ -79,14 +80,6 @@ Future<void> main(List<String> args) async {
   }
 }
 
-/// 다음 프레임이 그려질 때까지 기다린다.
-Future<void> _nextFrame() {
-  final completer = Completer<void>();
-  WidgetsBinding.instance.addPostFrameCallback((_) => completer.complete());
-  WidgetsBinding.instance.scheduleFrame();
-  return completer.future;
-}
-
 /// ui-ux.md §5: 최소 크기는 960×600 이하 (1366×768 노트북).
 /// 시작 위치는 WindowPlacement — 모니터마다 배율이 다른 Windows 듀얼
 /// 모니터에서 center: true/저장 좌표 복원이 창을 화면 밖에 놓는다.
@@ -114,7 +107,7 @@ Future<Future<void> Function()> _prepareWindow({required bool background}) async
     await placed.future;
     placement?.attach();
     if (background) return;
-    await _nextFrame();
+    await nextFrame();
     await windowManager.show();
     await windowManager.focus();
   };
