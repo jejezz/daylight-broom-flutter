@@ -55,6 +55,16 @@ class DuplicatesPageState extends State<DuplicatesPage> {
   DuplicateController get controller => widget.controller;
   DiskInfo get disk => widget.disk;
 
+  /// 만들어 둔 묶음 카드. 같은 위젯을 돌려주면 Flutter 가 그 아래를 다시 만들지 않는다: 찾는 동안 목록은 계속
+  /// 늘지만 이미 있는 묶음은 바뀌지 않는다. 카드에 보이는 것(선택·휴지통 보내는 중 등)이 바뀌면 통째로 버린다.
+  Expando<Widget> _cards = Expando();
+  Object? _cardsKey;
+
+  Widget _card(DuplicateGroup group) => _cards[group] ??= Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+        child: _GroupCard(key: ValueKey(group.hash), controller: controller, group: group, root: controller.folder ?? '', disk: disk),
+      );
+
   Future<void> _pick() async {
     final initial = controller.folder == null ? null : expandPath(controller.folder!);
     final path = await (widget.pickFolder ?? ((i) => getDirectoryPath(initialDirectory: i)))(initial);
@@ -158,6 +168,11 @@ class DuplicatesPageState extends State<DuplicatesPage> {
       ]);
     }
     final groups = c.groups;
+    final cardsKey = (c, disk, c.folder, c.selectionRevision, c.trashing);
+    if (cardsKey != _cardsKey) {
+      _cardsKey = cardsKey;
+      _cards = Expando();
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (c.scanning) ...[_ScanProgress(controller: c), const SizedBox(height: AppSpacing.md)],
       if (groups.isNotEmpty) ...[
@@ -180,10 +195,7 @@ class DuplicatesPageState extends State<DuplicatesPage> {
       Expanded(
         child: ListView.builder(
           itemCount: groups.length,
-          itemBuilder: (_, i) => Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.md),
-            child: _GroupCard(key: ValueKey(groups[i].hash), controller: c, group: groups[i], root: c.folder ?? '', disk: disk),
-          ),
+          itemBuilder: (_, i) => _card(groups[i]),
         ),
       ),
     ]);

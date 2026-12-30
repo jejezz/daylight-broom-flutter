@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -66,8 +67,39 @@ class DuplicateController extends ChangeNotifier {
   int failedCount = 0;
   String? failedReason;
 
+  /// 선택이 바뀔 때마다 는다. 화면이 묶음 카드를 다시 만들지 정하는 데 쓴다.
+  int get selectionRevision => _selectionRevision;
+  int _selectionRevision = 0;
+
   DuplicateScanHandle? _handle;
   int _generation = 0;
+
+  /// 찾는 중에 화면을 다시 그리는 최소 간격. 작은 파일이 많으면 묶음이 초당 수백 개씩 오는데, 그때마다 그리면
+  /// UI 스레드가 쉬지 못해 정지·닫기 입력도 처리하지 못하고 창이 "응답 없음"이 된다.
+  static const scanNotifyInterval = Duration(milliseconds: 250);
+  Timer? _notifyTimer;
+  bool _notifyPending = false;
+
+  /// 첫 소식은 바로, 그 뒤로는 [scanNotifyInterval]마다 모아서 알린다. 상태 자체는 늘 바로 바뀌어 있다.
+  void _notifyScan() {
+    if (_notifyTimer != null) {
+      _notifyPending = true;
+      return;
+    }
+    notifyListeners();
+    _notifyTimer = Timer(scanNotifyInterval, () {
+      _notifyTimer = null;
+      if (!_notifyPending) return;
+      _notifyPending = false;
+      _notifyScan();
+    });
+  }
+
+  void _stopScanNotify() {
+    _notifyTimer?.cancel();
+    _notifyTimer = null;
+    _notifyPending = false;
+  }
 
   bool get scanning => status == DuplicateStatus.scanning;
   int get wastedBytes => groups.fold(0, (s, g) => s + g.wastedBytes);
@@ -101,6 +133,7 @@ class DuplicateController extends ChangeNotifier {
     scannedFiles = 0;
     unreadable = 0;
     selected.clear();
+    _selectionRevision++;
     _clearNotices();
     notifyListeners();
     try {
@@ -108,11 +141,11 @@ class DuplicateController extends ChangeNotifier {
         if (gen != _generation) return;
         progress = p;
         scannedFiles = p.files;
-        notifyListeners();
+        _notifyScan();
       }, (g) {
         if (gen != _generation) return;
-        groups = [...groups, g];
-        notifyListeners();
+        groups.add(g);
+        _notifyScan();
       });
       _handle = handle;
       final r = await handle.result;
@@ -132,6 +165,7 @@ class DuplicateController extends ChangeNotifier {
     } finally {
       if (gen == _generation) {
         _handle = null;
+        _stopScanNotify();
         if (status == DuplicateStatus.scanning) status = DuplicateStatus.cancelled;
         _sort();
         notifyListeners();
@@ -149,6 +183,7 @@ class DuplicateController extends ChangeNotifier {
     } else {
       selected.remove(path);
     }
+    _selectionRevision++;
     notifyListeners();
   }
 
@@ -158,11 +193,13 @@ class DuplicateController extends ChangeNotifier {
     for (final g in groups) {
       selected.addAll(g.files.skip(1).map((f) => f.path));
     }
+    _selectionRevision++;
     notifyListeners();
   }
 
   void clearSelection() {
     selected.clear();
+    _selectionRevision++;
     notifyListeners();
   }
 
@@ -306,6 +343,7 @@ class DuplicateController extends ChangeNotifier {
           DuplicateGroup(hash: g.hash, bytes: g.bytes, files: [for (final f in g.files) if (!moved.contains(f.path)) f]),
     ];
     selected.removeAll(moved);
+    _selectionRevision++;
     failedCount = failed.length;
     failedReason = failed.values.isEmpty ? null : failed.values.first;
     lastMoved = movedBytes > 0 ? movedBytes : null;
@@ -344,6 +382,7 @@ class DuplicateController extends ChangeNotifier {
   @override
   void dispose() {
     _generation++;
+    _stopScanNotify();
     _handle?.kill();
     super.dispose();
   }

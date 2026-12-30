@@ -280,6 +280,37 @@ void main() {
       expect(c.groups, hasLength(1));
     });
 
+    testWidgets('묶음이 쏟아져도 화면 알림은 모아서 하고, 마지막 것까지 알린다', (tester) async {
+      final fake = _FakeScan();
+      final c = DuplicateController(starter: fake.start, ops: _Ops());
+      final scanning = c.scan('/r');
+      await tester.pump();
+      var notified = 0;
+      var seen = 0;
+      c.addListener(() {
+        notified++;
+        seen = c.groups.length;
+      });
+      for (var i = 0; i < 1000; i++) {
+        fake.group(_group('h$i', 100, ['/r/a$i', '/r/b$i']));
+      }
+      expect(c.groups, hasLength(1000)); // 상태는 바로 바뀐다
+      expect(notified, 1);
+      await tester.pump(DuplicateController.scanNotifyInterval);
+      expect(notified, 2);
+      expect(seen, 1000);
+      // 정지하면 밀린 알림을 기다리지 않고 바로 알린다.
+      fake.group(_group('last', 100, ['/r/a', '/r/b']));
+      c.cancel();
+      await scanning;
+      expect(c.status, DuplicateStatus.cancelled);
+      expect(seen, 1001);
+      final after = notified;
+      await tester.pump(DuplicateController.scanNotifyInterval * 2);
+      expect(notified, after);
+      c.dispose();
+    });
+
     test('묶음마다 하나는 남긴다: 마지막 하나는 고를 수 없다', () async {
       final fake = _FakeScan();
       final c = DuplicateController(starter: fake.start, ops: _Ops());
@@ -372,6 +403,36 @@ void main() {
     await tester.tap(find.byTooltip('휴지통으로 보내기').last);
     await tester.pump();
     expect(ops.trashed, ['/r/sub/a.jpg']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('묶음이 늘어도 이미 있는 카드는 다시 만들지 않고, 선택이 바뀌면 다시 만든다', (tester) async {
+    final fake = _FakeScan();
+    final c = DuplicateController(starter: fake.start, ops: _Ops());
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.dark(),
+      locale: const Locale('ko'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: DuplicatesPage(controller: c, disk: _Disk())),
+    ));
+    c.scan('/r');
+    await tester.pump();
+    fake.group(_group('h1', 10, ['/r/one.jpg', '/r/two.jpg']));
+    await tester.pump();
+    Widget box() => tester.widget(find.byType(BroomCheckbox).first);
+    final before = box();
+    fake.group(_group('h2', 10, ['/r/three.jpg', '/r/four.jpg']));
+    await tester.pump(DuplicateController.scanNotifyInterval);
+    await tester.pump();
+    expect(find.textContaining('2묶음'), findsOneWidget);
+    expect(identical(box(), before), isTrue);
+
+    c.toggle(c.groups.first, '/r/one.jpg', true);
+    await tester.pump();
+    expect((box() as BroomCheckbox).value, isTrue);
+    c.cancel();
+    await tester.pump();
     expect(tester.takeException(), isNull);
   });
 
