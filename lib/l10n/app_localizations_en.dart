@@ -1290,6 +1290,38 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String dupElapsed(String time) {
+    return 'Elapsed $time';
+  }
+
+  @override
+  String dupTook(String time) {
+    return 'took $time';
+  }
+
+  @override
+  String get dupStepListing => 'Step 1 · Listing files';
+
+  @override
+  String get dupStepListingBody =>
+      'The whole folder is listed first to find files of the same size. This can take a few minutes when there are many files.';
+
+  @override
+  String get dupStepComparing => 'Step 2 · Comparing contents';
+
+  @override
+  String get dupStepComparingBody =>
+      'Files of the same size are compared by content. Identical files are listed here as soon as they are found.';
+
+  @override
+  String get dupListingStopNote =>
+      'Duplicates start to appear in step 2. If you stop during step 1, there are no results to show.';
+
+  @override
+  String get dupCancelledEmpty =>
+      'Stopped before any duplicates were found, so there are no results to show.';
+
+  @override
   String get dupRevealFinder => 'Show in Finder';
 
   @override

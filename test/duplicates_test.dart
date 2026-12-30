@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:daylight_broom/cleaner/disk_info.dart';
+import 'package:daylight_broom/cleaner/format.dart';
 import 'package:daylight_broom/duplicates/duplicate_controller.dart';
 import 'package:daylight_broom/duplicates/duplicate_scanner.dart';
 import 'package:daylight_broom/engine/batch_trash.dart';
@@ -67,6 +68,16 @@ class _FakeScan {
       if (!done.isCompleted) done.complete(null);
     });
   }
+}
+
+/// 경과 시간을 손으로 정하는 상태 (가짜 시간 안에서는 Stopwatch 가 흐르지 않는다).
+class _TimedController extends DuplicateController {
+  _TimedController({super.starter, super.ops});
+
+  Duration time = Duration.zero;
+
+  @override
+  Duration get elapsed => time;
 }
 
 /// 결과를 손으로 하나씩 내보내는 휴지통. 구독이 끊기면 [cancelled].
@@ -433,6 +444,68 @@ void main() {
     expect((box() as BroomCheckbox).value, isTrue);
     c.cancel();
     await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  test('경과 시간은 분:초, 한 시간부터는 시:분:초', () {
+    expect(formatElapsed(const Duration(seconds: 7)), '0:07');
+    expect(formatElapsed(const Duration(minutes: 12, seconds: 34)), '12:34');
+    expect(formatElapsed(const Duration(hours: 1, minutes: 2, seconds: 3)), '1:02:03');
+  });
+
+  testWidgets('묶음이 나오기 전에는 단계와 목록이 나오는 때를 알리고, 진행 소식이 없어도 경과 시간이 흐른다', (tester) async {
+    final fake = _FakeScan();
+    final c = _TimedController(starter: fake.start, ops: _Ops());
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.dark(),
+      locale: const Locale('ko'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: DuplicatesPage(controller: c, disk: _Disk())),
+    ));
+    c.scan('/r');
+    await tester.pump();
+    fake.progress(const DuplicateProgress(phase: DuplicatePhase.listing, files: 1200, current: '/r/a'));
+    await tester.pump();
+    expect(find.text('경과 0:00'), findsOneWidget);
+    expect(find.textContaining('중복 목록은 2단계부터 나옵니다'), findsOneWidget);
+    c.time = const Duration(seconds: 83);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('경과 1:23'), findsOneWidget);
+
+    // 비교에 들어가면 1단계에서 정지할 때의 주의는 사라지고, 묶음이 나오면 안내 대신 목록이 보인다.
+    fake.progress(const DuplicateProgress(phase: DuplicatePhase.hashing, files: 1200, done: 1, total: 100));
+    await tester.pump(DuplicateController.scanNotifyInterval);
+    await tester.pump();
+    expect(find.textContaining('중복 목록은 2단계부터 나옵니다'), findsNothing);
+    expect(find.text('2단계 · 내용 비교'), findsOneWidget);
+    fake.group(_group('h', 10, ['/r/a.jpg', '/r/b.jpg']));
+    await tester.pump(DuplicateController.scanNotifyInterval);
+    await tester.pump();
+    expect(find.text('2단계 · 내용 비교'), findsNothing);
+    expect(find.text('b.jpg'), findsWidgets);
+    c.cancel();
+    await tester.pump();
+    await tester.pump(); // 정지 알림은 앞 프레임 도중에 온다
+    expect(find.textContaining('1:23 걸림'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('훑는 중에 정지하면 보여 줄 결과가 없다고 알린다', (tester) async {
+    final fake = _FakeScan();
+    final c = DuplicateController(starter: fake.start, ops: _Ops());
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.dark(),
+      locale: const Locale('ko'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: DuplicatesPage(controller: c, disk: _Disk())),
+    ));
+    c.scan('/r');
+    await tester.pump();
+    c.cancel();
+    await tester.pump();
+    expect(find.text('중복 파일을 찾기 전에 멈춰서 보여 줄 결과가 없습니다.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

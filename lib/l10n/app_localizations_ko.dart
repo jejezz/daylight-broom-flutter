@@ -1264,6 +1264,37 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String dupElapsed(String time) {
+    return '경과 $time';
+  }
+
+  @override
+  String dupTook(String time) {
+    return '$time 걸림';
+  }
+
+  @override
+  String get dupStepListing => '1단계 · 파일 훑기';
+
+  @override
+  String get dupStepListingBody =>
+      '크기가 같은 파일을 가려내려고 폴더 전체의 파일 목록을 먼저 만듭니다. 파일이 많으면 몇 분 걸릴 수 있습니다.';
+
+  @override
+  String get dupStepComparing => '2단계 · 내용 비교';
+
+  @override
+  String get dupStepComparingBody =>
+      '크기가 같은 파일의 내용을 비교합니다. 똑같은 파일을 찾는 대로 이 자리에 목록이 나타납니다.';
+
+  @override
+  String get dupListingStopNote =>
+      '중복 목록은 2단계부터 나옵니다. 1단계에서 정지하면 보여 줄 결과가 없습니다.';
+
+  @override
+  String get dupCancelledEmpty => '중복 파일을 찾기 전에 멈춰서 보여 줄 결과가 없습니다.';
+
+  @override
   String get dupRevealFinder => 'Finder에서 보기';
 
   @override
